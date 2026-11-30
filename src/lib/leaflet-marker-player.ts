@@ -1,11 +1,10 @@
 // MarkerPlayer.ts
 import L, { Marker, latLng, Util } from "leaflet";
-import type { Map, MarkerOptions, LatLng } from "leaflet";
+import type { Map, MarkerOptions } from "leaflet";
 import { PlayerState, Point, Duration } from "@/types/marker-player.types";
-import { downsamplePoints } from "@/util/downsample";
 
 export class MarkerPlayer {
-  private marker: Marker;
+  public marker: Marker;
   private map?: Map;
 
   private points: Point[];
@@ -15,9 +14,7 @@ export class MarkerPlayer {
 
   private state = PlayerState.NOT_STARTED;
 
-  private currentIndex = 0;
-  private currentDuration = 0;
-  private startTime = 0;
+  public currentIndex = 0;
   private startTimestamp = 0;
   private pauseTimestamp = 0;
   private animId = 0;
@@ -25,9 +22,11 @@ export class MarkerPlayer {
 
   private onUpdate?: (latlng: L.LatLng, index: number) => void;
   private onComplete?: () => void;
+
   setOnUpdate(cb: (latlng: L.LatLng, index: number) => void) {
     this.onUpdate = cb;
   }
+
   setOnComplete(cb: () => void) {
     this.onComplete = cb;
   }
@@ -39,21 +38,11 @@ export class MarkerPlayer {
     options?: MarkerOptions
   ) {
     this.map = map;
-
     this.points = rawPoints;
-
     this.marker = L.marker(this.points[0].latlng, options).addTo(map);
 
-    // ✅ Create durations based on DOWNSAMPLED points
     [this.durations, this.accDurations, this.totalDuration] =
       this.createDurations(this.points, duration);
-
-    console.log(
-      "Points:",
-      this.points.length,
-      "Durations:",
-      this.durations.length
-    );
   }
 
   /* ---------------- PUBLIC API ---------------- */
@@ -69,6 +58,7 @@ export class MarkerPlayer {
     this.state = PlayerState.RUNNING;
     this.currentIndex = 0;
     this.startTimestamp = 0;
+    this.marker.setLatLng(this.points[0].latlng);
     this.animRequested = true;
 
     this.animId = Util.requestAnimFrame(this.animate, this);
@@ -87,8 +77,13 @@ export class MarkerPlayer {
 
     this.state = PlayerState.RUNNING;
 
-    // Reset timestamp for smooth resume
-    this.startTimestamp = 0;
+    // Shift startTimestamp forward by pause duration so marker resumes from exact spot
+    if (this.startTimestamp > 0 && this.pauseTimestamp > 0) {
+      this.startTimestamp += performance.now() - this.pauseTimestamp;
+    } else {
+      this.startTimestamp = 0;
+    }
+    this.pauseTimestamp = 0;
 
     this.animRequested = true;
     this.animId = Util.requestAnimFrame(this.animate, this);
@@ -100,10 +95,24 @@ export class MarkerPlayer {
     this.animRequested = false;
     this.currentIndex = 0;
     this.startTimestamp = 0;
+    this.pauseTimestamp = 0;
     this.marker.setLatLng(this.points[0].latlng);
     if (this.onComplete) {
       this.onComplete();
     }
+  }
+
+  private finish() {
+    this.state = PlayerState.ENDED;
+    Util.cancelAnimFrame(this.animId);
+    this.animRequested = false;
+    const lastIndex = this.points.length - 1;
+    this.currentIndex = lastIndex;
+    this.startTimestamp = 0;
+    this.pauseTimestamp = 0;
+    this.marker.setLatLng(this.points[lastIndex].latlng);
+    this.onUpdate?.(this.marker.getLatLng(), lastIndex);
+    this.onComplete?.();
   }
 
   setProgress(percent: number) {
@@ -120,6 +129,7 @@ export class MarkerPlayer {
 
     this.currentIndex = Math.min(index, this.points.length - 1);
     this.startTimestamp = 0;
+    this.pauseTimestamp = 0;
     this.marker.setLatLng(this.points[this.currentIndex].latlng);
 
     this.onUpdate?.(this.marker.getLatLng(), this.currentIndex);
@@ -128,20 +138,23 @@ export class MarkerPlayer {
   setDuration(newDurations: number[]) {
     if (!newDurations || newDurations.length === 0) return;
 
-    // ✅ Preserve running state
-    const wasRunning = this.state === PlayerState.RUNNING;
-    const currentProgressPercent = this.getProgress();
+    const now = performance.now();
+    const oldDuration = this.durations[this.currentIndex] || 0;
+    let ratio = 0;
 
-    // ✅ Pause if running
-    if (wasRunning) {
-      this.pause();
+    if (oldDuration > 0 && this.startTimestamp > 0) {
+      const refTime =
+        this.state === PlayerState.PAUSED && this.pauseTimestamp > 0
+          ? this.pauseTimestamp
+          : now;
+      ratio = Math.min(1, Math.max(0, (refTime - this.startTimestamp) / oldDuration));
     }
 
     // Ensure durations match points length
     const expectedLength = this.points.length - 1;
     if (newDurations.length !== expectedLength) {
       console.warn(
-        `Duration mismatch: expected ${expectedLength}, got ${newDurations.length}`
+        `Duration array length mismatch: expected ${expectedLength}, got ${newDurations.length}`
       );
       if (newDurations.length > expectedLength) {
         newDurations = newDurations.slice(0, expectedLength);
@@ -160,17 +173,18 @@ export class MarkerPlayer {
 
     this.totalDuration = sum;
 
-    // Reset animation timing
-    this.startTimestamp = 0;
-
-    // ✅ Resume if it was playing
-    if (wasRunning) {
-      // Small delay to ensure state is updated
-      setTimeout(() => {
-        if (this.state === PlayerState.PAUSED) {
-          this.resume();
-        }
-      }, 10);
+    // Preserve exact interpolation progress within the current segment
+    const newSegmentDuration = this.durations[this.currentIndex] || 0;
+    if (this.state === PlayerState.RUNNING && this.startTimestamp > 0) {
+      this.startTimestamp = now - ratio * newSegmentDuration;
+    } else if (
+      this.state === PlayerState.PAUSED &&
+      this.startTimestamp > 0 &&
+      this.pauseTimestamp > 0
+    ) {
+      this.startTimestamp = this.pauseTimestamp - ratio * newSegmentDuration;
+    } else {
+      this.startTimestamp = 0;
     }
   }
 
@@ -180,10 +194,11 @@ export class MarkerPlayer {
 
     const accTime =
       this.currentIndex > 0 ? this.accDurations[this.currentIndex - 1] : 0;
-    return (accTime / this.totalDuration) * 100;
+    return this.totalDuration > 0 ? (accTime / this.totalDuration) * 100 : 0;
   }
 
   remove() {
+    this.animRequested = false;
     Util.cancelAnimFrame(this.animId);
     this.marker.remove();
   }
@@ -195,65 +210,54 @@ export class MarkerPlayer {
 
     if (!this.startTimestamp) {
       this.startTimestamp = timestamp;
-      this.startTime = Date.now();
     }
 
-    const elapsed = timestamp - this.startTimestamp;
+    let elapsed = timestamp - this.startTimestamp;
 
-    // ✅ Add safety check for undefined duration
-    const duration = this.durations[this.currentIndex];
-
-    if (duration === undefined || duration === 0) {
-      console.warn(`Invalid duration at index ${this.currentIndex}:`, duration);
-      // Skip to next point
-      this.currentIndex++;
-      this.startTimestamp = timestamp;
-
-      if (this.currentIndex >= this.points.length - 1) {
-        this.stop();
-        return;
+    // Advance across all segments completed during this frame (smooth on dense tracks & high speeds)
+    while (this.currentIndex < this.points.length - 1) {
+      const segDur = this.durations[this.currentIndex];
+      if (segDur === undefined || segDur <= 0) {
+        this.currentIndex++;
+        continue;
       }
+      if (elapsed >= segDur) {
+        elapsed -= segDur;
+        this.startTimestamp += segDur;
+        this.currentIndex++;
+      } else {
+        break;
+      }
+    }
 
-      this.marker.setLatLng(this.points[this.currentIndex].latlng);
-      this.onUpdate?.(this.marker.getLatLng(), this.currentIndex);
-      this.animId = Util.requestAnimFrame(this.animate, this);
+    if (this.currentIndex >= this.points.length - 1) {
+      this.finish();
       return;
     }
 
-    if (elapsed >= duration) {
-      this.currentIndex++;
-      this.startTimestamp = timestamp;
+    const duration = this.durations[this.currentIndex];
+    const p1 = latLng(this.points[this.currentIndex].latlng);
+    const p2 = latLng(this.points[this.currentIndex + 1].latlng);
 
-      if (this.currentIndex >= this.points.length - 1) {
-         if (this.onComplete) {
-           this.onComplete();
-         }
-        this.stop();
-        return;
-      }
+    const r = duration > 0 ? elapsed / duration : 0;
+    const pos = latLng(
+      p1.lat + r * (p2.lat - p1.lat),
+      p1.lng + r * (p2.lng - p1.lng)
+    );
 
-      this.marker.setLatLng(this.points[this.currentIndex].latlng);
-      this.onUpdate?.(this.marker.getLatLng(), this.currentIndex);
-    } else {
-      // ✅ Add safety checks for interpolation
-      const nextIndex = this.currentIndex + 1;
-      if (nextIndex >= this.points.length) {
-        this.stop();
-        return;
-      }
+    this.marker.setLatLng(pos);
 
-      const p1 = latLng(this.points[this.currentIndex].latlng);
-      const p2 = latLng(this.points[nextIndex].latlng);
-
-      const r = elapsed / duration;
-      const pos = latLng(
-        p1.lat + r * (p2.lat - p1.lat),
-        p1.lng + r * (p2.lng - p1.lng)
-      );
-
-      this.marker.setLatLng(pos);
-      this.onUpdate?.(this.marker.getLatLng(), this.currentIndex);
+    // Apply exact floating-point pixel coordinates when not mid-zoom animation
+    const iconEl = (this.marker as unknown as { _icon?: HTMLElement })._icon;
+    const isZooming = (this.map as unknown as { _animatingZoom?: boolean })?._animatingZoom;
+    if (iconEl && this.map && !isZooming) {
+      const exactPt = this.map
+        .project(pos, this.map.getZoom())
+        .subtract(this.map.getPixelOrigin());
+      iconEl.style.transform = `translate3d(${exactPt.x}px, ${exactPt.y}px, 0)`;
     }
+
+    this.onUpdate?.(pos, this.currentIndex);
 
     this.animId = Util.requestAnimFrame(this.animate, this);
   };
@@ -262,7 +266,6 @@ export class MarkerPlayer {
 
   private createDurations(points: Point[], duration: Duration) {
     if (Array.isArray(duration)) {
-      // ✅ Ensure duration array matches points length
       const expectedLength = points.length - 1;
       let adjustedDuration = duration;
 
@@ -270,7 +273,6 @@ export class MarkerPlayer {
         console.warn(
           `Duration array length mismatch: expected ${expectedLength}, got ${duration.length}`
         );
-        // Pad or trim to match
         if (duration.length < expectedLength) {
           const avgDuration =
             duration.reduce((a, b) => a + b, 0) / duration.length;
@@ -300,7 +302,7 @@ export class MarkerPlayer {
 
     const ratio = totalDistance === 0 ? 0 : duration / totalDistance;
 
-    const durs = distances.map((d) => Math.max(d * ratio, 0.1)); // ✅ Minimum 0.1s per segment
+    const durs = distances.map((d) => Math.max(d * ratio, 0.1));
     const acc: number[] = [];
     let sum = 0;
 

@@ -1,6 +1,6 @@
 "use client";
-import React, { useMemo, useCallback } from "react";
-import { Gauge, Clock } from "lucide-react";
+import React, { useMemo, useCallback, useEffect } from "react";
+import { Gauge, Clock, Maximize2, Minimize2 } from "lucide-react";
 import { DeviceHistoryItem } from "@/data/sampleData";
 import {
   Chart as ChartJS,
@@ -9,7 +9,6 @@ import {
   LineElement,
   PointElement,
   Title,
-  // Tooltip,
   Legend,
 } from "chart.js";
 import { SpeedTimelineGraph } from "./SpeedGraph";
@@ -28,7 +27,6 @@ ChartJS.register(
   LineElement,
   PointElement,
   Title,
-  // Tooltip,
   Legend
 );
 
@@ -42,6 +40,8 @@ interface PlaybackControlsProps {
   handlePlayPause: () => void;
   handleProgressChange: (value: number) => void;
   handleSpeedChange: (speed: number) => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
@@ -54,8 +54,10 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
   isPlaying,
   historyData,
   isExpanded,
+  isFullscreen,
+  onToggleFullscreen,
 }) => {
-  // ✅ Calculate current index and data from progress
+  // Calculate current index and data from progress
   const currentIndex = useMemo(() => {
     if (!historyData || historyData.length === 0) return 0;
     return Math.round((progress / 100) * (historyData.length - 1));
@@ -68,7 +70,6 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
 
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
-    console.log(date.toLocaleTimeString("en-US"));
     return {
       date: date.toLocaleDateString(),
       time: date.toLocaleTimeString("en-US"),
@@ -229,9 +230,8 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
           event.native.target.style.cursor = "pointer";
         }
       },
-      // ✅ Add onClick to seek through graph
       onClick: (event: any, elements: any[]) => {
-        if (elements.length > 0) {
+        if (elements.length > 0 && historyData.length > 1) {
           const index = elements[0].index;
           const newProgress = (index / (historyData.length - 1)) * 100;
           handleProgressChange(newProgress);
@@ -241,10 +241,15 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
     [historyData, handleProgressChange]
   );
 
-  // ✅ Handle hover seek on graph
+  // Handle hover seek on graph
   const handleHoverSeek = useCallback(
     throttle((index: number) => {
-      if (index !== currentIndex && index >= 0 && index < historyData.length) {
+      if (
+        index !== currentIndex &&
+        index >= 0 &&
+        index < historyData.length &&
+        historyData.length > 1
+      ) {
         const newProgress = (index / (historyData.length - 1)) * 100;
         handleProgressChange(newProgress);
       }
@@ -252,25 +257,32 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
     [currentIndex, historyData, handleProgressChange]
   );
 
+  useEffect(() => {
+    return () => {
+      handleHoverSeek.cancel();
+    };
+  }, [handleHoverSeek]);
+
   return (
     <div className="space-y-3">
       {/* Playback Controls */}
       {historyData.length > 0 && (
-        <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-card/95 backdrop-blur-sm border border-border rounded-lg p-3 z-[1000] shadow-lg">
-          <div className="flex items-center gap-3">
-            <TooltipProvider>
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-card/90 backdrop-blur-md border border-border/80 rounded-xl px-3.5 py-2.5 z-[1000] shadow-xl">
+          <TooltipProvider delayDuration={150}>
+            <div className="flex items-center gap-3">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
+                    type="button"
                     onClick={handlePlayPause}
-                    className="w-10 h-10 bg-primary cursor-pointer text-primary-foreground rounded-full flex items-center justify-center hover:bg-primary/90 transition-colors"
+                    aria-label={isPlaying ? "Pause playback" : "Play playback"}
+                    className="w-9 h-9 bg-primary cursor-pointer text-primary-foreground rounded-full flex items-center justify-center hover:bg-primary/90 transition-colors shadow-sm"
                   >
                     {isPlaying ? (
-                      // Pause Icon
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        width="20"
-                        height="20"
+                        width="18"
+                        height="18"
                         viewBox="0 0 24 24"
                         fill="currentColor"
                       >
@@ -278,11 +290,10 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
                         <rect x="14" y="4" width="4" height="16" rx="1" />
                       </svg>
                     ) : (
-                      // Play Icon
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        width="20"
-                        height="20"
+                        width="18"
+                        height="18"
                         viewBox="0 0 24 24"
                         fill="currentColor"
                       >
@@ -291,27 +302,26 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
                     )}
                   </button>
                 </TooltipTrigger>
-
                 <TooltipContent
                   side="top"
-                  className="bg-black/80 text-white font-bold rounded-md px-3 py-2 shadow-lg"
+                  className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[10000]"
                 >
                   <p>{isPlaying ? "Pause playback" : "Play playback"}</p>
                 </TooltipContent>
               </Tooltip>
-            </TooltipProvider>
 
-            <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
+                    type="button"
                     onClick={handleStop}
-                    className="w-10 h-10 cursor-pointer bg-secondary text-secondary-foreground rounded-full flex items-center justify-center hover:bg-secondary/80 transition-colors"
+                    aria-label="Stop playback"
+                    className="w-9 h-9 cursor-pointer bg-secondary text-secondary-foreground rounded-full flex items-center justify-center hover:bg-secondary/80 transition-colors"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
-                      width="18"
-                      height="18"
+                      width="16"
+                      height="16"
                       viewBox="0 0 24 24"
                       fill="currentColor"
                     >
@@ -319,62 +329,93 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
                     </svg>
                   </button>
                 </TooltipTrigger>
-
                 <TooltipContent
                   side="top"
-                  className="bg-black/80 text-white font-bold rounded-md px-3 py-2 shadow-lg"
+                  className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[10000]"
                 >
                   <p>Stop playback</p>
                 </TooltipContent>
               </Tooltip>
-            </TooltipProvider>
 
-            <div className="flex items-center gap-2 min-w-[200px]">
-              <input
-                type="range"
-                min="0"
-                max="100"
-                step="0.1"
-                value={progress}
-                onChange={(e) =>
-                  handleProgressChange(parseFloat(e.target.value))
-                }
-                className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer"
-                style={{
-                  background: `linear-gradient(to right, #0ea5e9 0%, #0ea5e9 ${progress}%, #e2e8f0 ${progress}%, #e2e8f0 100%)`,
-                }}
-              />
-              <span className="text-xs text-muted-foreground min-w-[40px]">
-                {progress?.toFixed(0)}%
-              </span>
-            </div>
+              <div className="flex items-center gap-2 min-w-[180px] sm:min-w-[200px]">
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  value={progress}
+                  onChange={(e) =>
+                    handleProgressChange(parseFloat(e.target.value))
+                  }
+                  className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer"
+                  style={{
+                    background: `linear-gradient(to right, #0ea5e9 0%, #0ea5e9 ${progress}%, #e2e8f0 ${progress}%, #e2e8f0 100%)`,
+                  }}
+                />
+                <span className="text-xs text-muted-foreground font-medium tabular-nums min-w-[38px] text-right">
+                  {progress?.toFixed(0)}%
+                </span>
+              </div>
 
-            <div className="flex items-center gap-1 border-l pl-3 border-border">
-              {[0.5, 1, 2, 4].map((speed) => (
-                <button
-                  key={speed}
-                  onClick={() => handleSpeedChange(speed)}
-                  className={`px-2 py-1 text-xs cursor-pointer rounded transition-colors ${
-                    playbackSpeed === speed
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                  }`}
-                >
-                  {speed}x
-                </button>
-              ))}
+              <div className="flex items-center gap-1 border-l pl-3 border-border/80">
+                {[0.5, 1, 2, 4].map((speed) => (
+                  <button
+                    type="button"
+                    key={speed}
+                    onClick={() => handleSpeedChange(speed)}
+                    className={`px-2 py-1 text-xs font-medium cursor-pointer rounded-md transition-colors ${
+                      playbackSpeed === speed
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    }`}
+                  >
+                    {speed}x
+                  </button>
+                ))}
+              </div>
+
+              {onToggleFullscreen && (
+                <div className="flex items-center border-l pl-3 border-border/80">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={onToggleFullscreen}
+                        className={`p-1.5 text-xs cursor-pointer rounded-md transition-colors flex items-center justify-center ${
+                          isFullscreen
+                            ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                            : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                        }`}
+                        aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                      >
+                        {isFullscreen ? (
+                          <Minimize2 className="w-4 h-4" />
+                        ) : (
+                          <Maximize2 className="w-4 h-4" />
+                        )}
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[10000]"
+                    >
+                      <p>{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              )}
             </div>
-          </div>
+          </TooltipProvider>
 
           {/* Animated Status Indicator */}
           <div
-            className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent transition-opacity duration-300 rounded-b-lg"
-            style={{ opacity: isPlaying ? 0.5 : 0 }}
+            className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent transition-opacity duration-300 rounded-b-xl"
+            style={{ opacity: isPlaying ? 0.6 : 0 }}
           />
         </div>
       )}
 
-      {/* ✅ Info Row - Only show if data is available */}
+      {/* Info Row - Only show if data is available */}
       {currentData && (
         <div className="flex gap-5 items-center">
           {/* Speed Indicator */}
