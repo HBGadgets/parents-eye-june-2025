@@ -182,6 +182,8 @@ function HistoryReportContent() {
   const searchParams = useSearchParams();
   const uniqueIdFromUrl = searchParams.get("uniqueId");
   const deviceCategoryFromUrl = searchParams.get("deviceCategory");
+  const fromFromUrl = searchParams.get("from");
+  const toFromUrl = searchParams.get("to");
   const [stopAddressMap, setStopAddressMap] = useState<StopAddressMap>({});
 
   const isInitialBle =
@@ -711,12 +713,33 @@ function HistoryReportContent() {
     [activePlayback]
   );
 
+  const syncUrlParams = useCallback(
+    (uniqueId: string, from: string, to: string, isBle: boolean) => {
+      if (typeof window === "undefined") return;
+      const params = new URLSearchParams();
+      params.set("uniqueId", uniqueId);
+      if (isBle) {
+        params.set("deviceCategory", "BLE");
+      }
+      params.set("from", from);
+      params.set("to", to);
+      window.history.replaceState(
+        null,
+        "",
+        `/dashboard/reports/history-report?${params.toString()}`
+      );
+    },
+    []
+  );
+
   const clearPlaybackState = useCallback(() => {
     setTrips([]);
     setBasePlayback([]);
     setActivePlayback([]);
     setIsRangeFiltered(false);
     setSelectedTripIndex(null);
+    setActiveStopId(null);
+    setStopAddressMap({});
     setPlaybackProgress(0);
     setThrottledProgress(0);
   }, []);
@@ -748,9 +771,10 @@ function HistoryReportContent() {
       const { from: todayFrom, to: todayTo } = getTodayUtcRange();
       const finalFrom = fromDate || todayFrom;
       const finalTo = toDate || todayTo;
+      const activeId = resolvedDeviceId || String(vehicleId);
 
       setApiFilters({
-        uniqueId: resolvedDeviceId || String(vehicleId),
+        uniqueId: activeId,
         deviceId: resolvedDeviceId,
         from: finalFrom,
         to: finalTo,
@@ -758,6 +782,8 @@ function HistoryReportContent() {
         isBle: isVehicleBle,
         deviceCategory: isVehicleBle ? "BLE" : undefined,
       });
+
+      syncUrlParams(activeId, finalFrom, finalTo, isVehicleBle);
     }
   };
 
@@ -793,8 +819,10 @@ function HistoryReportContent() {
             : selectedVehicleObj?.deviceId
           : undefined;
 
+        const activeId = resolvedDeviceId || String(targetId);
+
         setApiFilters({
-          uniqueId: resolvedDeviceId || String(targetId),
+          uniqueId: activeId,
           deviceId: resolvedDeviceId,
           from: fromIso,
           to: toIso,
@@ -802,9 +830,11 @@ function HistoryReportContent() {
           isBle: isCurrentBle,
           deviceCategory: isCurrentBle ? "BLE" : undefined,
         });
+
+        syncUrlParams(activeId, fromIso, toIso, isCurrentBle);
       }
     },
-    [selectedVehicle, uniqueIdFromUrl, hasGenerated, isCurrentBle, bleDevicesData, selectedVehicleObj, clearPlaybackState]
+    [selectedVehicle, uniqueIdFromUrl, hasGenerated, isCurrentBle, bleDevicesData, selectedVehicleObj, clearPlaybackState, syncUrlParams]
   );
 
   const { odometerDistance, summedDistance } = useMemo(() => {
@@ -938,8 +968,10 @@ function HistoryReportContent() {
         : selectedVehicleObj?.deviceId
       : undefined;
 
+    const activeId = resolvedDeviceId || String(finalUniqueId);
+
     setApiFilters({
-      uniqueId: resolvedDeviceId || String(finalUniqueId),
+      uniqueId: activeId,
       deviceId: resolvedDeviceId,
       from: finalFrom,
       to: finalTo,
@@ -948,10 +980,42 @@ function HistoryReportContent() {
       deviceCategory: isCurrentBle ? "BLE" : undefined,
     });
     setHasGenerated(true);
+
+    syncUrlParams(activeId, finalFrom, finalTo, isCurrentBle);
   };
 
   const hasSyncedFromUrl = useRef(false);
   const hasInitializedDate = useRef(false);
+
+  // Parse date strings formatted locally (preventing timezone shifting)
+  const parseUrlDate = useCallback((dateStr: string | null, isEnd = false): Date => {
+    if (dateStr) {
+      const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+      if (match) {
+        const [, y, m, d, h, min] = match;
+        return new Date(
+          Number(y),
+          Number(m) - 1,
+          Number(d),
+          Number(h),
+          Number(min),
+          isEnd ? 59 : 0,
+          isEnd ? 999 : 0
+        );
+      }
+      const parsed = new Date(dateStr);
+      if (!isNaN(parsed.getTime())) {
+        return parsed;
+      }
+    }
+    const d = new Date();
+    if (isEnd) {
+      d.setHours(23, 59, 59, 999);
+    } else {
+      d.setHours(0, 0, 0, 0);
+    }
+    return d;
+  }, []);
 
   const handleModeChange = (mode: "VEHICLE" | "BLE") => {
     if (deviceType === mode) return;
@@ -963,6 +1027,8 @@ function HistoryReportContent() {
     setBasePlayback([]);
     setActivePlayback([]);
     setSelectedTripIndex(null);
+    setActiveStopId(null);
+    setStopAddressMap({});
     setPlaybackProgress(0);
     setThrottledProgress(0);
     // Clear query params from browser URL bar without triggering a Next.js router re-render
@@ -971,20 +1037,22 @@ function HistoryReportContent() {
     }
   };
 
-  // Ensure default date range is initialized once on initial page load
+  // Ensure default date range is initialized once on initial page load (respecting URL from/to if present)
   useEffect(() => {
     if (hasInitializedDate.current) return;
     hasInitializedDate.current = true;
     const today = getTodayUtcRange();
-    setFromDate(today.from);
-    setToDate(today.to);
+    const initialFrom = fromFromUrl || today.from;
+    const initialTo = toFromUrl || today.to;
+    setFromDate(initialFrom);
+    setToDate(initialTo);
     setDefaultDateRange({
-      startDate: today.startDate,
-      endDate: today.endDate,
+      startDate: parseUrlDate(fromFromUrl, false),
+      endDate: parseUrlDate(toFromUrl, true),
     });
-  }, []);
+  }, [fromFromUrl, toFromUrl, parseUrlDate]);
 
-  // Sync uniqueId from URL with dropdown selection and set today's date (only once on initial mount)
+  // Sync uniqueId & from/to from URL with dropdown selection and auto-generate (only once on initial mount)
   useEffect(() => {
     if (hasSyncedFromUrl.current) return;
     if (uniqueIdFromUrl) {
@@ -995,7 +1063,11 @@ function HistoryReportContent() {
 
       setDeviceType(isBleTarget ? "BLE" : "VEHICLE");
 
-      const { from, to, startDate, endDate } = getTodayUtcRange();
+      const { from: todayFrom, to: todayTo } = getTodayUtcRange();
+      const from = fromFromUrl || todayFrom;
+      const to = toFromUrl || todayTo;
+      const startDate = parseUrlDate(fromFromUrl, false);
+      const endDate = parseUrlDate(toFromUrl, true);
 
       let resolvedDeviceId: string | undefined = undefined;
       if (isBleTarget) {
@@ -1035,7 +1107,7 @@ function HistoryReportContent() {
 
       setHasGenerated(true);
     }
-  }, [uniqueIdFromUrl, deviceCategoryFromUrl, bleDevicesData]);
+  }, [uniqueIdFromUrl, deviceCategoryFromUrl, fromFromUrl, toFromUrl, bleDevicesData, parseUrlDate]);
 
   // Auto-select first GeoTag if none selected in GeoTag mode
   useEffect(() => {
@@ -1252,6 +1324,7 @@ function HistoryReportContent() {
               <DateRangeFilter
                 onDateRangeChange={handleDateFilter}
                 title="Select Date Range"
+                maxDays={7}
                 defaultStartDate={defaultDateRange?.startDate}
                 defaultEndDate={defaultDateRange?.endDate}
                 showTime={true}
