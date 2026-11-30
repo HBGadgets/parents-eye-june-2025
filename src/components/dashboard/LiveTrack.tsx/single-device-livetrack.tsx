@@ -250,7 +250,13 @@ const ZoomTransitionController = () => {
   useEffect(() => {
     if (!map) return;
 
+    let zoomEndTimer: number | null = null;
+
     const handleZoomStart = () => {
+      if (zoomEndTimer !== null) {
+        window.clearTimeout(zoomEndTimer);
+        zoomEndTimer = null;
+      }
       const markers = document.querySelectorAll(
         ".custom-single-vehicle-marker, .custom-ble-tag-pin, .leaflet-marker-icon"
       );
@@ -266,7 +272,10 @@ const ZoomTransitionController = () => {
     };
 
     const handleZoomEnd = () => {
-      setTimeout(() => {
+      if (zoomEndTimer !== null) {
+        window.clearTimeout(zoomEndTimer);
+      }
+      zoomEndTimer = window.setTimeout(() => {
         const markers = document.querySelectorAll(
           ".custom-single-vehicle-marker"
         );
@@ -286,6 +295,9 @@ const ZoomTransitionController = () => {
     map.on("zoomend", handleZoomEnd);
 
     return () => {
+      if (zoomEndTimer !== null) {
+        window.clearTimeout(zoomEndTimer);
+      }
       map.off("zoomstart", handleZoomStart);
       map.off("zoomend", handleZoomEnd);
     };
@@ -360,29 +372,39 @@ const MapResizeHandler = () => {
   useEffect(() => {
     if (!map) return;
 
+    let rafId: number | null = null;
+    const safeInvalidate = () => {
+      try {
+        if (map.getContainer()) {
+          map.invalidateSize({ pan: false });
+        }
+      } catch {
+        // Ignore if map was removed
+      }
+    };
+
     // Immediate size invalidation
-    map.invalidateSize();
+    safeInvalidate();
 
     // Trigger multiple invalidations during modal opening animations
     const timers = [
-      setTimeout(() => map.invalidateSize(), 100),
-      setTimeout(() => map.invalidateSize(), 250),
-      setTimeout(() => map.invalidateSize(), 500),
-      setTimeout(() => map.invalidateSize(), 1000),
+      window.setTimeout(safeInvalidate, 100),
+      window.setTimeout(safeInvalidate, 250),
+      window.setTimeout(safeInvalidate, 500),
+      window.setTimeout(safeInvalidate, 1000),
     ];
 
     const container = map.getContainer();
     const parent = container?.parentElement;
 
     const handleResize = () => {
-      map.invalidateSize();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(safeInvalidate);
     };
 
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(() => {
-        handleResize();
-      });
+      resizeObserver = new ResizeObserver(handleResize);
       if (container) resizeObserver.observe(container);
       if (parent) resizeObserver.observe(parent);
     }
@@ -390,7 +412,8 @@ const MapResizeHandler = () => {
     window.addEventListener("resize", handleResize);
 
     return () => {
-      timers.forEach(clearTimeout);
+      timers.forEach((id) => window.clearTimeout(id));
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
       if (resizeObserver) resizeObserver.disconnect();
     };
@@ -804,6 +827,7 @@ const SingleDeviceLiveTrack: React.FC<SingleDeviceLiveTrackProps> = ({
         ref={mapRef}
         center={mapCenter}
         zoom={zoom}
+        preferCanvas={true}
         style={{ height: "100%", width: "100%" }}
       >
         <ZoomTransitionController />
@@ -819,6 +843,10 @@ const SingleDeviceLiveTrack: React.FC<SingleDeviceLiveTrackProps> = ({
           url={`https://{s}.google.com/vt/lyrs=${isSatelliteView ? "s" : "m"
             }&x={x}&y={y}&z={z}`}
           subdomains={["mt0", "mt1", "mt2", "mt3"]}
+          maxZoom={20}
+          updateWhenIdle={true}
+          keepBuffer={2}
+          crossOrigin={true}
         />
 
         {showTraffic && (
@@ -826,6 +854,10 @@ const SingleDeviceLiveTrack: React.FC<SingleDeviceLiveTrackProps> = ({
             url={`https://{s}.google.com/vt/lyrs=${isSatelliteView ? "s" : "m"
               }@221097413,traffic&x={x}&y={y}&z={z}`}
             subdomains={["mt0", "mt1", "mt2", "mt3"]}
+            maxZoom={20}
+            updateWhenIdle={true}
+            keepBuffer={2}
+            crossOrigin={true}
           />
         )}
 

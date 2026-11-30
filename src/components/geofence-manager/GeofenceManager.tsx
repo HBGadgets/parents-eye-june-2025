@@ -275,7 +275,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
       currentCoords.lat &&
       currentCoords.lng
     ) {
-      setTimeout(() => {
+      const timer = window.setTimeout(() => {
         if (map.current) {
           try {
             map.current.setView([currentCoords.lat, currentCoords.lng], 16);
@@ -284,6 +284,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
           }
         }
       }, 200);
+      return () => window.clearTimeout(timer);
     }
   }, [mode, currentCoords.lat, currentCoords.lng]);
 
@@ -476,14 +477,38 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
   useEffect(() => {
     if (!mapContainer.current || map.current) return;
 
+    const container = mapContainer.current;
+    let rafId: number | null = null;
+    const invalidateTimers: number[] = [];
+    let resizeObserver: ResizeObserver | null = null;
+
+    const safeInvalidate = () => {
+      try {
+        if (map.current && map.current.getContainer()) {
+          map.current.invalidateSize({ pan: false });
+        }
+      } catch {
+        // Ignore if map was removed
+      }
+    };
+
+    const handleResize = () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(safeInvalidate);
+    };
+
     try {
-      map.current = L.map(mapContainer.current).setView(
+      map.current = L.map(container).setView(
         [21.1286677, 79.1038211],
         12
       );
 
       L.tileLayer(`https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}`, {
         subdomains: ["mt0", "mt1", "mt2", "mt3"],
+        maxZoom: 20,
+        updateWhenIdle: true,
+        keepBuffer: 2,
+        crossOrigin: true,
       }).addTo(map.current);
 
       geofenceLayerGroup.current = L.layerGroup().addTo(map.current);
@@ -506,16 +531,34 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
         });
         setCurrentGeofenceName(currentGeofenceName || `New Geofence`);
       });
+
+      rafId = window.requestAnimationFrame(safeInvalidate);
+      invalidateTimers.push(
+        window.setTimeout(safeInvalidate, 150),
+        window.setTimeout(safeInvalidate, 350)
+      );
+
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(handleResize);
+        resizeObserver.observe(container);
+      }
+      window.addEventListener("resize", handleResize);
     } catch (error) {
       console.error("Error initializing map:", error);
       toast.error("Failed to initialize map. Please refresh the page.");
     }
 
     return () => {
+      invalidateTimers.forEach((id) => window.clearTimeout(id));
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", handleResize);
+      resizeObserver?.disconnect();
       if (map.current) {
         map.current.remove();
         map.current = null;
       }
+      geofenceLayerGroup.current = null;
+      tempLayerGroup.current = null;
     };
   }, []);
 

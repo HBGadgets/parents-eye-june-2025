@@ -656,16 +656,22 @@ export default function Routing() {
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
-    const map = L.map(mapContainerRef.current, {
+    const container = mapContainerRef.current;
+    const map = L.map(container, {
       center: DEFAULT_CENTER,
       zoom: 15,
       zoomControl: false,
+      preferCanvas: true,
     });
 
     L.control.zoom({ position: "bottomright" }).addTo(map);
 
     L.tileLayer("https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
       subdomains: ["mt0", "mt1", "mt2", "mt3"],
+      maxZoom: 20,
+      updateWhenIdle: true,
+      keepBuffer: 2,
+      crossOrigin: true,
     }).addTo(map);
 
     markerLayerRef.current = L.layerGroup().addTo(map);
@@ -673,7 +679,32 @@ export default function Routing() {
 
     map.on("click", (event) => addWaypoint(event.latlng));
 
+    let rafId: number | null = null;
+    const safeInvalidate = () => {
+      try {
+        if (mapRef.current && mapRef.current.getContainer()) {
+          mapRef.current.invalidateSize({ pan: false });
+        }
+      } catch {
+        // Ignore if map is unmounting
+      }
+    };
+
+    rafId = window.requestAnimationFrame(safeInvalidate);
+    const handleResize = () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(safeInvalidate);
+    };
+
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(handleResize) : null;
+    resizeObserver?.observe(container);
+    window.addEventListener("resize", handleResize);
+
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", handleResize);
+      resizeObserver?.disconnect();
       pendingRequestRef.current?.abort();
       pendingSearchRequestRef.current?.abort();
       map.remove();

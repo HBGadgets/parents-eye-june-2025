@@ -708,17 +708,21 @@ const VehicleZoomHandler = ({
   const map = useMap();
   const [lastZoomedId, setLastZoomedId] = useState<number | string | null>(null);
 
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+    };
+  }, []);
+
   const zoomToVehicle = useCallback(
     (vehicle: VehicleData) => {
       if (!vehicle.latitude || !vehicle.longitude) return;
 
-      // console.log(
-      //   "Zooming to vehicle:",
-      //   vehicle.name,
-      //   "at coordinates:",
-      //   vehicle.latitude,
-      //   vehicle.longitude
-      // );
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
 
       // ✅ Method 1: Use flyTo for smoother centering (recommended)
       map.flyTo([vehicle.latitude, vehicle.longitude], 16, {
@@ -727,26 +731,8 @@ const VehicleZoomHandler = ({
         easeLinearity: 0.25,
       });
 
-      // ✅ Alternative Method 2: Use panTo + setZoom if flyTo doesn't work
-      // map.panTo([vehicle.latitude, vehicle.longitude]);
-      // setTimeout(() => {
-      //   map.setZoom(16);
-      // }, 500);
-
-      // ✅ Alternative Method 3: Force invalidateSize before setView (for rendering issues)
-      // map.invalidateSize();
-      // setTimeout(() => {
-      //   map.setView([vehicle.latitude, vehicle.longitude], 16, {
-      //     animate: true,
-      //     duration: 0.8,
-      //     easeLinearity: 0.1
-      //   });
-      // }, 100);
-
       // ✅ Open popup after animation completes
-      setTimeout(() => {
-        // console.log("Opening popup for vehicle:", vehicle.name);
-
+      const popupTimer = window.setTimeout(() => {
         // Find all markers and open popup for selected vehicle
         map.eachLayer((layer: any) => {
           if (layer instanceof L.Marker) {
@@ -756,7 +742,6 @@ const VehicleZoomHandler = ({
               Math.abs(markerLatLng.lat - vehicle.latitude) < 0.0001 &&
               Math.abs(markerLatLng.lng - vehicle.longitude) < 0.0001
             ) {
-              // console.log("Found matching marker, opening popup");
               layer.openPopup();
             }
           }
@@ -771,11 +756,14 @@ const VehicleZoomHandler = ({
           selectedMarker.classList.add("highlighted");
 
           // Remove highlight after 3 seconds
-          setTimeout(() => {
+          const highlightTimer = window.setTimeout(() => {
             selectedMarker.classList.remove("highlighted");
           }, 3000);
+          timersRef.current.push(highlightTimer);
         }
       }, 1100); // ✅ Wait for flyTo animation to complete (duration + 100ms buffer)
+
+      timersRef.current.push(popupTimer);
     },
     [map]
   );
@@ -862,18 +850,38 @@ const MapResizeHandler = () => {
     const mapContainer = map.getContainer().parentElement;
     if (!mapContainer) return;
 
-    const handleResize = () => {
-      setTimeout(() => {
-        map.invalidateSize();
-      }, 100);
+    let resizeTimer: number | null = null;
+    let rafId: number | null = null;
+
+    const safeInvalidate = () => {
+      try {
+        if (map.getContainer()) {
+          map.invalidateSize({ pan: false });
+        }
+      } catch {
+        // Ignore if map was removed mid-frame
+      }
     };
 
-    const resizeObserver = new ResizeObserver(() => {
-      handleResize();
-    });
+    rafId = window.requestAnimationFrame(safeInvalidate);
 
+    const handleResize = () => {
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
+      resizeTimer = window.setTimeout(safeInvalidate, 100);
+    };
+
+    const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(mapContainer);
-    return () => resizeObserver.disconnect();
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      window.removeEventListener("resize", handleResize);
+      resizeObserver.disconnect();
+    };
   }, [map]);
 
   return null;
@@ -2766,14 +2774,20 @@ const VehicleMap: React.FC<VehicleMapProps> = ({
               : "https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"
           }
           subdomains={["mt0", "mt1", "mt2", "mt3"]}
-          maxZoom={19}
+          maxZoom={20}
+          updateWhenIdle={true}
+          keepBuffer={2}
+          crossOrigin={true}
         />
 
         {showTraffic && (
           <TileLayer
             url="https://{s}.google.com/vt/lyrs=h,traffic&x={x}&y={y}&z={z}"
             subdomains={["mt0", "mt1", "mt2", "mt3"]}
-            maxZoom={19}
+            maxZoom={20}
+            updateWhenIdle={true}
+            keepBuffer={2}
+            crossOrigin={true}
           />
         )}
 

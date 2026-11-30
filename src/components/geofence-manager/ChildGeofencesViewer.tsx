@@ -282,8 +282,20 @@ export default function ChildGeofencesViewer({
     if (!isOpen) return;
 
     let resizeObserver: ResizeObserver | null = null;
+    let rafId: number | null = null;
+    const invalidateTimers: number[] = [];
 
-    const timer = setTimeout(() => {
+    const safeInvalidate = () => {
+      try {
+        if (mapRef.current && mapRef.current.getContainer()) {
+          mapRef.current.invalidateSize({ pan: false });
+        }
+      } catch {
+        // Ignore if map was removed
+      }
+    };
+
+    const timer = window.setTimeout(() => {
       if (!mapContainerRef.current || mapRef.current) return;
 
       const defaultLat = hasValidDeviceCoords ? deviceLat : 21.1286677;
@@ -300,6 +312,9 @@ export default function ChildGeofencesViewer({
       L.tileLayer(`https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}`, {
         maxZoom: 20,
         subdomains: ["mt0", "mt1", "mt2", "mt3"],
+        updateWhenIdle: true,
+        keepBuffer: 2,
+        crossOrigin: true,
       }).addTo(mapInstance);
 
       layersGroupRef.current = L.layerGroup().addTo(mapInstance);
@@ -321,24 +336,30 @@ export default function ChildGeofencesViewer({
       });
 
       // Invalidate size on initial display & animation
-      mapInstance.invalidateSize();
-      setTimeout(() => mapInstance.invalidateSize(), 150);
-      setTimeout(() => mapInstance.invalidateSize(), 350);
-      setTimeout(() => mapInstance.invalidateSize(), 700);
+      safeInvalidate();
+      invalidateTimers.push(
+        window.setTimeout(safeInvalidate, 150),
+        window.setTimeout(safeInvalidate, 350),
+        window.setTimeout(safeInvalidate, 700)
+      );
 
       // Handle container resizing smoothly
-      resizeObserver = new ResizeObserver(() => {
-        if (mapRef.current) {
-          mapRef.current.invalidateSize();
-        }
-      });
+      const handleResize = () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        rafId = window.requestAnimationFrame(safeInvalidate);
+      };
+      resizeObserver = new ResizeObserver(handleResize);
       if (mapContainerRef.current) {
         resizeObserver.observe(mapContainerRef.current);
       }
+      window.addEventListener("resize", handleResize);
     }, 100);
 
     return () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
+      invalidateTimers.forEach((id) => window.clearTimeout(id));
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", safeInvalidate);
       if (resizeObserver) {
         resizeObserver.disconnect();
       }

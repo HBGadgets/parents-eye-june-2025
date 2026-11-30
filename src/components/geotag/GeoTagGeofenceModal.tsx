@@ -249,8 +249,26 @@ export default function GeoTagGeofenceModal({
     if (!open || !mapContainer.current) return;
 
     let isSubscribed = true;
+    let rafId: number | null = null;
+    const invalidateTimers: number[] = [];
+    let resizeObserver: ResizeObserver | null = null;
 
-    const timer = setTimeout(() => {
+    const safeInvalidate = () => {
+      try {
+        if (map.current && map.current.getContainer()) {
+          map.current.invalidateSize({ pan: false });
+        }
+      } catch {
+        // Ignore if map was removed
+      }
+    };
+
+    const handleResize = () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(safeInvalidate);
+    };
+
+    const timer = window.setTimeout(() => {
       if (!isSubscribed || !mapContainer.current) return;
 
       if (!map.current) {
@@ -258,12 +276,16 @@ export default function GeoTagGeofenceModal({
           center: [coords.lat, coords.lng],
           zoom: 15,
           zoomControl: false,
+          preferCanvas: true,
         });
 
         // Google Maps Standard Layer
         L.tileLayer("https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
           subdomains: ["mt0", "mt1", "mt2", "mt3"],
           maxZoom: 20,
+          updateWhenIdle: true,
+          keepBuffer: 2,
+          crossOrigin: true,
         }).addTo(leafletMap);
 
         // Add Zoom Control at bottom left
@@ -279,18 +301,30 @@ export default function GeoTagGeofenceModal({
         map.current = leafletMap;
       }
 
-      if (map.current) {
-        map.current.invalidateSize();
+      safeInvalidate();
+      invalidateTimers.push(
+        window.setTimeout(safeInvalidate, 150),
+        window.setTimeout(safeInvalidate, 350)
+      );
+
+      if (typeof ResizeObserver !== "undefined" && mapContainer.current) {
+        resizeObserver = new ResizeObserver(handleResize);
+        resizeObserver.observe(mapContainer.current);
       }
+      window.addEventListener("resize", handleResize);
     }, 200);
 
     return () => {
       isSubscribed = false;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
+      invalidateTimers.forEach((id) => window.clearTimeout(id));
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", handleResize);
+      resizeObserver?.disconnect();
     };
   }, [open]);
 
-  // Clean up Map on close
+  // Clean up Map on close or unmount
   useEffect(() => {
     if (!open && map.current) {
       map.current.remove();
@@ -300,6 +334,18 @@ export default function GeoTagGeofenceModal({
       deviceMarker.current = null;
     }
   }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (map.current) {
+        map.current.remove();
+        map.current = null;
+        circleLayer.current = null;
+        centerMarker.current = null;
+        deviceMarker.current = null;
+      }
+    };
+  }, []);
 
   // Update Geofence Circle and Marker
   useEffect(() => {
