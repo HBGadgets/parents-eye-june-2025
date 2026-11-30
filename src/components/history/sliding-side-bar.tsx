@@ -572,15 +572,24 @@ const TripsSidebar: React.FC<TripsSidebarProps> = ({
                     </DropdownMenuContent>
                   </DropdownMenu>
 
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={onClose}
-                    className="h-8 w-8 p-0 cursor-pointer rounded-full hover:bg-muted"
-                    aria-label="Close sidebar"
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
+                  <TooltipProvider delayDuration={150}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={onClose}
+                          className="h-8 w-8 p-0 cursor-pointer rounded-full hover:bg-muted"
+                          aria-label="Close sidebar"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="left" className="z-[10001]">
+                        Close sidebar
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 </div>
               </div>
 
@@ -638,14 +647,23 @@ const TripsSidebar: React.FC<TripsSidebarProps> = ({
                 </TooltipProvider>
               </div>
 
-              <Button
-                variant={selectedTripIndex === null ? "default" : "outline"}
-                className="w-full cursor-pointer text-xs h-8.5 font-medium transition-all"
-                onClick={onOverallSelect}
-              >
-                <Route className="w-3.5 h-3.5 mr-1.5" />
-                Overall Playback
-              </Button>
+              <TooltipProvider delayDuration={150}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant={selectedTripIndex === null ? "default" : "outline"}
+                      className="w-full cursor-pointer text-xs h-8.5 font-medium transition-all"
+                      onClick={onOverallSelect}
+                    >
+                      <Route className="w-3.5 h-3.5 mr-1.5" />
+                      Overall Playback
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="z-[10001]">
+                    Play all trips combined on the map
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </CardHeader>
 
             <CardContent className="flex-1 overflow-y-auto pt-3 space-y-2.5">

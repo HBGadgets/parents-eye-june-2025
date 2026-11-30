@@ -239,6 +239,7 @@ function HistoryReportContent() {
 
   const [selectedVehicle, setSelectedVehicle] = useState("");
   const [isMapExpanded, setIsMapExpanded] = useState(false);
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   const [bottomView, setBottomView] = useState<"packets" | "graph">("packets");
   const [packetSearch, setPacketSearch] = useState("");
   const [bleGraphMetric, setBleGraphMetric] = useState<"speed" | "battery">("speed");
@@ -1272,34 +1273,48 @@ function HistoryReportContent() {
           <div className="flex items-center gap-3 flex-wrap">
             {/* Mode Switcher Toggle: Vehicles vs GeoTags */}
             <div className="inline-flex items-center bg-muted/60 p-1 rounded-lg border border-border shadow-xs">
-              <button
-                type="button"
-                onClick={() => handleModeChange("VEHICLE")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                  !isGeoTagMode
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Car className="h-3.5 w-3.5" />
-                Vehicles
-              </button>
-              <button
-                type="button"
-                onClick={() => handleModeChange("BLE")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                  isGeoTagMode
-                    ? "bg-background text-primary shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <img
-                  src="/geotag-icon/crtag.png"
-                  alt="GeoTag"
-                  className="w-3.5 h-3.5 object-contain"
-                />
-                GeoTags
-              </button>
+              <UITooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => handleModeChange("VEHICLE")}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                      !isGeoTagMode
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Car className="h-3.5 w-3.5" />
+                    Vehicles
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Switch to Vehicle history playback
+                </TooltipContent>
+              </UITooltip>
+              <UITooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => handleModeChange("BLE")}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                      isGeoTagMode
+                        ? "bg-background text-primary shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <img
+                      src="/geotag-icon/crtag.png"
+                      alt="GeoTag"
+                      className="w-3.5 h-3.5 object-contain"
+                    />
+                    GeoTags
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Switch to GeoTag (BLE) history playback
+                </TooltipContent>
+              </UITooltip>
             </div>
 
             <Combobox
@@ -1329,32 +1344,54 @@ function HistoryReportContent() {
                 defaultEndDate={defaultDateRange?.endDate}
                 showTime={true}
               />
-              <Button className="cursor-pointer" onClick={handleShow}>
-                Show
-              </Button>
-              {hasGenerated && historyReport && !isCurrentBle && (
-                <Button
-                  className="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white ml-2 flex items-center gap-1.5"
-                  onClick={() => setIsColorModalOpen(true)}
-                  disabled={isSaving}
-                >
-                  <Save className="h-4 w-4" />
-                  {isSaving ? "Saving..." : "Save Route Data"}
-                </Button>
-              )}
+              <UITooltip>
+                <TooltipTrigger asChild>
+                  <Button className="cursor-pointer" onClick={handleShow}>
+                    Show
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Load playback history for selected device and date range
+                </TooltipContent>
+              </UITooltip>
+              {/* {hasGenerated && historyReport && !isCurrentBle && (
+                <UITooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      className="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white ml-2 flex items-center gap-1.5"
+                      onClick={() => setIsColorModalOpen(true)}
+                      disabled={isSaving}
+                    >
+                      <Save className="h-4 w-4" />
+                      {isSaving ? "Saving..." : "Save Route Data"}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    Configure route color and save playback data
+                  </TooltipContent>
+                </UITooltip>
+              )} */}
             </div>
           </div>
         </header>
 
         {/* Sliding Menu Trigger */}
-        {!isCurrentBle && (
+        {!isCurrentBle && !isMapFullscreen && (
           <div>
-            <Button
-              className="fixed top-[225px] right-0 z-[9999] rounded-l-full rounded-r-none w-[68px] bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer shadow-[var(--shadow-panel)]"
-              onClick={() => setIsSidebarOpen(true)}
-            >
-              <Menu />
-            </Button>
+            <UITooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  className="fixed top-[225px] right-0 z-[9999] rounded-l-full rounded-r-none w-[68px] bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer shadow-[var(--shadow-panel)]"
+                  onClick={() => setIsSidebarOpen(true)}
+                  aria-label="Open Trips & Stops sidebar"
+                >
+                  <Menu />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="z-[10000]">
+                Open Trips &amp; Stops sidebar
+              </TooltipContent>
+            </UITooltip>
           </div>
         )}
 
@@ -1363,10 +1400,14 @@ function HistoryReportContent() {
           {/* Map Section */}
           <div className="w-full">
             <div
-              className={`relative z-0 isolate w-full mt-3 transition-all duration-300 ease-in-out ${isMapExpanded
-                ? "h-[80vh] md:h-[60vh] lg:h-[70vh]"
-                : "h-[60vh] md:h-[45vh] lg:h-[55vh]"
-                }`}
+              className={
+                isMapFullscreen
+                  ? "w-full"
+                  : `relative z-0 isolate w-full mt-3 transition-all duration-300 ease-in-out ${isMapExpanded
+                    ? "h-[80vh] md:h-[60vh] lg:h-[70vh]"
+                    : "h-[60vh] md:h-[45vh] lg:h-[55vh]"
+                    }`
+              }
             >
               {isFetching && <FullScreenSpinner />}
               {hasGenerated && !isFetching && (!activePlayback || activePlayback.length === 0) ? (
@@ -1387,65 +1428,76 @@ function HistoryReportContent() {
                   onStopClick={(id: number) => setActiveStopId(id)}
                   currentIndex={displayIndex}
                   isExpanded={isMapExpanded}
+                  onFullscreenChange={setIsMapFullscreen}
                   onProgressChange={handlePlaybackProgress}
                   stopAddressMap={stopAddressMap}
                   deviceCategory={isCurrentBle ? "BLE" : deviceCategoryFromUrl || "CAR"}
                 />
               )}
 
-              <div>
-                <div
-                  onClick={handleMapExpand}
-                  className="h-3 w-full bg-[#0c235c] relative flex items-center justify-center hover:cursor-pointer"
-                >
-                  <div className="flex flex-col items-center bg-[#d7a901] w-[100px]">
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className="text-gray-600"
-                      style={{
-                        transform: isMapExpanded
-                          ? "rotate(180deg)"
-                          : "rotate(0deg)",
-                      }}
+              {!isMapFullscreen && (
+                <div>
+                <UITooltip>
+                  <TooltipTrigger asChild>
+                    <div
+                      onClick={handleMapExpand}
+                      className="h-3 w-full bg-[#0c235c] relative flex items-center justify-center hover:cursor-pointer"
                     >
-                      <path
-                        d="M7 10L12 15L17 10"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className="text-gray-600 -mt-3"
-                      style={{
-                        transform: isMapExpanded
-                          ? "rotate(180deg)"
-                          : "rotate(0deg)",
-                      }}
-                    >
-                      <path
-                        d="M7 10L12 15L17 10"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
+                      <div className="flex flex-col items-center bg-[#d7a901] w-[100px]">
+                        <svg
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="text-gray-600"
+                          style={{
+                            transform: isMapExpanded
+                              ? "rotate(180deg)"
+                              : "rotate(0deg)",
+                          }}
+                        >
+                          <path
+                            d="M7 10L12 15L17 10"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                        <svg
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="text-gray-600 -mt-3"
+                          style={{
+                            transform: isMapExpanded
+                              ? "rotate(180deg)"
+                              : "rotate(0deg)",
+                          }}
+                        >
+                          <path
+                            d="M7 10L12 15L17 10"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </div>
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {isMapExpanded ? "Collapse map height" : "Expand map height"}
+                  </TooltipContent>
+                </UITooltip>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
           {/* ✅ Metrics Section with Speed Graph */}
+          {!isMapFullscreen && (
           <div className="w-full">
             <div className="lg:col-span-2">
               <Card className="p-2 bg-[var(--gradient-panel)] rounded-t-none border-border shadow-[var(--shadow-panel)] space-y-1">
@@ -1871,6 +1923,7 @@ function HistoryReportContent() {
               </Card>
             </div>
           </div>
+          )}
 
           {/* Sliding Side Bar */}
           {!isCurrentBle && (

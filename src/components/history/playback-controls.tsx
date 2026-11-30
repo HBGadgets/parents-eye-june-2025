@@ -304,7 +304,8 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
                 </TooltipTrigger>
                 <TooltipContent
                   side="top"
-                  className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[10000]"
+                  className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[100000]"
+                  style={{ zIndex: 100000 }}
                 >
                   <p>{isPlaying ? "Pause playback" : "Play playback"}</p>
                 </TooltipContent>
@@ -331,27 +332,40 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
                 </TooltipTrigger>
                 <TooltipContent
                   side="top"
-                  className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[10000]"
+                  className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[100000]"
+                  style={{ zIndex: 100000 }}
                 >
                   <p>Stop playback</p>
                 </TooltipContent>
               </Tooltip>
 
               <div className="flex items-center gap-2 min-w-[180px] sm:min-w-[200px]">
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="0.1"
-                  value={progress}
-                  onChange={(e) =>
-                    handleProgressChange(parseFloat(e.target.value))
-                  }
-                  className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, #0ea5e9 0%, #0ea5e9 ${progress}%, #e2e8f0 ${progress}%, #e2e8f0 100%)`,
-                  }}
-                />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      value={progress}
+                      aria-label="Playback progress"
+                      onChange={(e) =>
+                        handleProgressChange(parseFloat(e.target.value))
+                      }
+                      className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer"
+                      style={{
+                        background: `linear-gradient(to right, #0ea5e9 0%, #0ea5e9 ${progress}%, #e2e8f0 ${progress}%, #e2e8f0 100%)`,
+                      }}
+                    />
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side="top"
+                    className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[100000]"
+                  style={{ zIndex: 100000 }}
+                  >
+                    <p>Seek playback position ({progress?.toFixed(0)}%)</p>
+                  </TooltipContent>
+                </Tooltip>
                 <span className="text-xs text-muted-foreground font-medium tabular-nums min-w-[38px] text-right">
                   {progress?.toFixed(0)}%
                 </span>
@@ -359,18 +373,29 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
 
               <div className="flex items-center gap-1 border-l pl-3 border-border/80">
                 {[0.5, 1, 2, 4].map((speed) => (
-                  <button
-                    type="button"
-                    key={speed}
-                    onClick={() => handleSpeedChange(speed)}
-                    className={`px-2 py-1 text-xs font-medium cursor-pointer rounded-md transition-colors ${
-                      playbackSpeed === speed
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                    }`}
-                  >
-                    {speed}x
-                  </button>
+                  <Tooltip key={speed}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => handleSpeedChange(speed)}
+                        aria-label={`Playback speed ${speed}x`}
+                        className={`px-2 py-1 text-xs font-medium cursor-pointer rounded-md transition-colors ${
+                          playbackSpeed === speed
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                        }`}
+                      >
+                        {speed}x
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[100000]"
+                  style={{ zIndex: 100000 }}
+                    >
+                      <p>Playback speed {speed}x</p>
+                    </TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
 
@@ -397,7 +422,8 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
                     </TooltipTrigger>
                     <TooltipContent
                       side="top"
-                      className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[10000]"
+                      className="bg-black/85 text-white font-semibold rounded-md px-2.5 py-1.5 shadow-lg z-[100000]"
+                  style={{ zIndex: 100000 }}
                     >
                       <p>{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</p>
                     </TooltipContent>

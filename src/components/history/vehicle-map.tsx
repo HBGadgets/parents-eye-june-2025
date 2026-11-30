@@ -54,6 +54,7 @@ interface VehicleMapProps {
   deviceCategory?: string;
   showArrows?: boolean;
   onToggleArrows?: () => void;
+  onFullscreenChange?: (isFullscreen: boolean) => void;
 }
 
 type RoutePoint = {
@@ -79,6 +80,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       deviceCategory = "CAR",
       showArrows: showArrowsProp,
       onToggleArrows,
+      onFullscreenChange,
     },
     ref
   ) => {
@@ -116,6 +118,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
     const isAutoFollowRef = useRef(true);
     const isUserInteractingRef = useRef(false);
     const flyToUntilRef = useRef(0);
+    const lastAutoPanRef = useRef(0);
     const showSpeedBadgeRef = useRef(true);
     const lastSpeedLabelRef = useRef("0.0 km/h");
     const currentAngleRef = useRef(0);
@@ -138,6 +141,34 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         course: item.course,
       }));
     }, [data]);
+
+    const formatVehicleBadgeHtml = useCallback((point?: DeviceHistoryItem) => {
+      const speedText = `${
+        Number.isFinite(point?.speed) ? Number(point?.speed).toFixed(1) : "0.0"
+      } km/h`;
+      let timeText = "--:--:--";
+      const bleTime = (
+        point as (DeviceHistoryItem & { locationTimeIST?: string }) | undefined
+      )?.locationTimeIST;
+      if (bleTime) {
+        timeText = bleTime;
+      } else if (point?.createdAt) {
+        const d = new Date(point.createdAt);
+        if (!isNaN(d.getTime())) {
+          timeText = d.toLocaleString("en-GB", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: true,
+            timeZone: "UTC",
+          });
+        }
+      }
+      return `<div style="display:flex;flex-direction:column;align-items:center;line-height:1.2;gap:1px;"><span style="font-weight:700;font-size:11px;">${speedText}</span><span style="font-size:10px;opacity:0.85;">${timeText}</span></div>`;
+    }, []);
 
     // Vehicle / GeoTag BLE icon
     const createVehicleIcon = useCallback(() => {
@@ -890,9 +921,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       const vehicleMarker = player.marker;
       const badgeOffset: [number, number] =
         deviceCategory?.toUpperCase() === "BLE" ? [0, -18] : [0, -24];
-      const formatSpeedLabel = (speed?: number) =>
-        `${Number.isFinite(speed) ? Number(speed).toFixed(1) : "0.0"} km/h`;
-      lastSpeedLabelRef.current = formatSpeedLabel(data[0]?.speed);
+      lastSpeedLabelRef.current = formatVehicleBadgeHtml(data[0]);
 
       if (vehicleMarker && showSpeedBadgeRef.current) {
         vehicleMarker.bindTooltip(lastSpeedLabelRef.current, {
@@ -910,21 +939,34 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         const map = mapRef.current;
         const isZooming = (map as unknown as { _animatingZoom?: boolean })
           ?._animatingZoom;
+        const panNow = performance.now();
         if (
           map &&
           isAutoFollowRef.current &&
           !isUserInteractingRef.current &&
           !isZooming &&
-          performance.now() >= flyToUntilRef.current
+          panNow >= flyToUntilRef.current &&
+          panNow - lastAutoPanRef.current >= 160
         ) {
-          const center = map.getCenter();
-          const lerpFactor = 0.14;
-          const nextLat = center.lat + (latlng.lat - center.lat) * lerpFactor;
-          const nextLng = center.lng + (latlng.lng - center.lng) * lerpFactor;
-          map.setView([nextLat, nextLng], map.getZoom(), { animate: false });
+          const centerPx = map.latLngToContainerPoint(map.getCenter());
+          const targetPx = map.latLngToContainerPoint(latlng);
+          const distPx = Math.hypot(
+            targetPx.x - centerPx.x,
+            targetPx.y - centerPx.y
+          );
+
+          if (distPx >= 1.5) {
+            lastAutoPanRef.current = panNow;
+            map.panTo(latlng, {
+              animate: true,
+              duration: 0.2,
+              easeLinearity: 1,
+              noMoveStart: true,
+            });
+          }
         }
 
-        const nextSpeedLabel = formatSpeedLabel(data[index]?.speed);
+        const nextSpeedLabel = formatVehicleBadgeHtml(data[index]);
         if (nextSpeedLabel !== lastSpeedLabelRef.current) {
           lastSpeedLabelRef.current = nextSpeedLabel;
           if (vehicleMarker && showSpeedBadgeRef.current) {
@@ -1137,7 +1179,11 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
     }, []);
 
     useEffect(() => {
+      onFullscreenChange?.(isFullscreen);
       if (!isFullscreen) return;
+
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
 
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
@@ -1148,9 +1194,10 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
       document.addEventListener("keydown", handleKeyDown);
       return () => {
+        document.body.style.overflow = prevOverflow;
         document.removeEventListener("keydown", handleKeyDown);
       };
-    }, [isFullscreen, invalidateMapSizeSoon]);
+    }, [isFullscreen, invalidateMapSizeSoon, onFullscreenChange]);
 
     const toggleFullscreen = useCallback(() => {
       setIsFullscreen((prev) => !prev);
@@ -1189,9 +1236,14 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       setProgress(0);
       onProgressChange?.(0);
       currentAngleRef.current = data[0]?.course ?? 0;
+      const nextBadge = formatVehicleBadgeHtml(data[0]);
+      lastSpeedLabelRef.current = nextBadge;
+      if (showSpeedBadgeRef.current) {
+        markerPlayerRef.current.marker?.setTooltipContent(nextBadge);
+      }
       isAutoFollowRef.current = true;
       setIsAutoFollow(true);
-    }, [data, onProgressChange]);
+    }, [data, onProgressChange, formatVehicleBadgeHtml]);
 
     const handleFollowVehicle = useCallback(() => {
       isAutoFollowRef.current = true;
@@ -1255,8 +1307,16 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         }
 
         currentAngleRef.current = data[closestIndex].course;
+
+        const nextBadge = formatVehicleBadgeHtml(data[closestIndex]);
+        if (nextBadge !== lastSpeedLabelRef.current) {
+          lastSpeedLabelRef.current = nextBadge;
+          if (showSpeedBadgeRef.current) {
+            markerPlayerRef.current.marker?.setTooltipContent(nextBadge);
+          }
+        }
       },
-      [data]
+      [data, formatVehicleBadgeHtml]
     );
 
     // Expose seekToProgress for external callers (e.g. graph click)
@@ -1272,7 +1332,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         ref={wrapperRef}
         className={
           isFullscreen
-            ? "fixed inset-0 z-[9999] w-screen h-[100dvh] bg-background overflow-hidden"
+            ? "fixed inset-0 z-[9990] w-screen h-[100dvh] bg-background overflow-hidden"
             : "relative z-0 isolate w-full h-full rounded-t-lg overflow-hidden border border-border bg-card shadow-[var(--shadow-panel)]"
         }
       >
@@ -1329,7 +1389,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   </svg>
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[10000]">
+              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
                 {isSatelliteView ? "Normal Map" : "Satellite View"}
               </TooltipContent>
             </Tooltip>
@@ -1350,7 +1410,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   <LiaTrafficLightSolid className="w-5 h-5" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[10000]">
+              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
                 {showTraffic ? "Hide Traffic" : "Show Traffic"}
               </TooltipContent>
             </Tooltip>
@@ -1383,7 +1443,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   </svg>
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[10000]">
+              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
                 Zoom In
               </TooltipContent>
             </Tooltip>
@@ -1412,7 +1472,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   </svg>
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[10000]">
+              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
                 Zoom Out
               </TooltipContent>
             </Tooltip>
@@ -1440,7 +1500,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   )}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[10000]">
+              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
                 {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               </TooltipContent>
             </Tooltip>
@@ -1463,7 +1523,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   <LocateFixed className="w-4 h-4" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[10000]">
+              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
                 {isAutoFollow ? "Following Vehicle" : "Re-center on Vehicle"}
               </TooltipContent>
             </Tooltip>
@@ -1484,7 +1544,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   <Gauge className="w-4 h-4" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[10000]">
+              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
                 {showSpeedBadge ? "Hide Speed" : "Show Speed"}
               </TooltipContent>
             </Tooltip>
@@ -1505,8 +1565,32 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   <Route className="w-4 h-4" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[10000]">
+              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
                 {effectiveShowArrows ? "Hide Arrows" : "Show Arrows"}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+
+          {/* Top-right Hide/Show Arrows pill button (visible in both normal and fullscreen map) */}
+          <div className="absolute top-4 right-4 z-[1000]">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={handleToggleArrows}
+                  aria-label={effectiveShowArrows ? "Hide Arrows" : "Show Arrows"}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border shadow-md backdrop-blur-md cursor-pointer transition-colors ${
+                    effectiveShowArrows
+                      ? "bg-card/90 text-foreground border-border/80 hover:bg-secondary/90"
+                      : "bg-primary text-primary-foreground border-primary/80 hover:bg-primary/90"
+                  }`}
+                >
+                  <Route className="w-3.5 h-3.5" />
+                  <span>{effectiveShowArrows ? "Hide Arrows" : "Show Arrows"}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="z-[100000]" style={{ zIndex: 100000 }}>
+                {effectiveShowArrows ? "Hide route direction arrows" : "Show route direction arrows"}
               </TooltipContent>
             </Tooltip>
           </div>
