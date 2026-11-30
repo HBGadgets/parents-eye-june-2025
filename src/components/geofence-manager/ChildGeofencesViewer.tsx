@@ -308,11 +308,12 @@ export default function ChildGeofencesViewer({
       // Add Zoom Control explicitly at bottom-right corner to avoid overlapping toolbar
       L.control.zoom({ position: "bottomright" }).addTo(mapInstance);
 
-      // Google Maps standard road tile layer (same as GeofenceManager)
-      L.tileLayer(`https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}`, {
+      // Google Maps high-DPI road tile layer
+      L.tileLayer(`https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&scale=2`, {
         maxZoom: 20,
         subdomains: ["mt0", "mt1", "mt2", "mt3"],
         updateWhenIdle: true,
+        updateWhenZooming: false,
         keepBuffer: 2,
         crossOrigin: true,
       }).addTo(mapInstance);

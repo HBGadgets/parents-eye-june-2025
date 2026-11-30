@@ -2770,22 +2770,24 @@ const VehicleMap: React.FC<VehicleMapProps> = ({
         <TileLayer
           url={
             mapType === "satellite"
-              ? "https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
-              : "https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"
+              ? "https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&scale=2"
+              : "https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&scale=2"
           }
           subdomains={["mt0", "mt1", "mt2", "mt3"]}
           maxZoom={20}
           updateWhenIdle={true}
+          updateWhenZooming={false}
           keepBuffer={2}
           crossOrigin={true}
         />
 
         {showTraffic && (
           <TileLayer
-            url="https://{s}.google.com/vt/lyrs=h,traffic&x={x}&y={y}&z={z}"
+            url="https://{s}.google.com/vt/lyrs=h,traffic&x={x}&y={y}&z={z}&scale=2"
             subdomains={["mt0", "mt1", "mt2", "mt3"]}
             maxZoom={20}
             updateWhenIdle={true}
+            updateWhenZooming={false}
             keepBuffer={2}
             crossOrigin={true}
           />

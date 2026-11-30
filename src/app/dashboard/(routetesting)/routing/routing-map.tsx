@@ -666,10 +666,11 @@ export default function Routing() {
 
     L.control.zoom({ position: "bottomright" }).addTo(map);
 
-    L.tileLayer("https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+    L.tileLayer("https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&scale=2", {
       subdomains: ["mt0", "mt1", "mt2", "mt3"],
       maxZoom: 20,
       updateWhenIdle: true,
+      updateWhenZooming: false,
       keepBuffer: 2,
       crossOrigin: true,
     }).addTo(map);

@@ -841,10 +841,11 @@ const SingleDeviceLiveTrack: React.FC<SingleDeviceLiveTrackProps> = ({
 
         <TileLayer
           url={`https://{s}.google.com/vt/lyrs=${isSatelliteView ? "s" : "m"
-            }&x={x}&y={y}&z={z}`}
+            }&x={x}&y={y}&z={z}&scale=2`}
           subdomains={["mt0", "mt1", "mt2", "mt3"]}
           maxZoom={20}
           updateWhenIdle={true}
+          updateWhenZooming={false}
           keepBuffer={2}
           crossOrigin={true}
         />
@@ -852,10 +853,11 @@ const SingleDeviceLiveTrack: React.FC<SingleDeviceLiveTrackProps> = ({
         {showTraffic && (
           <TileLayer
             url={`https://{s}.google.com/vt/lyrs=${isSatelliteView ? "s" : "m"
-              }@221097413,traffic&x={x}&y={y}&z={z}`}
+              }@221097413,traffic&x={x}&y={y}&z={z}&scale=2`}
             subdomains={["mt0", "mt1", "mt2", "mt3"]}
             maxZoom={20}
             updateWhenIdle={true}
+            updateWhenZooming={false}
             keepBuffer={2}
             crossOrigin={true}
           />
