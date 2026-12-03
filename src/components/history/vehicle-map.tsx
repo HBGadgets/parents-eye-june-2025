@@ -82,7 +82,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       onToggleArrows,
       onFullscreenChange,
     },
-    ref
+    ref,
   ) => {
     // Minimum non-zero segment duration in ms (allows fast skipping across dense/duplicate GPS points)
     const MIN_SEGMENT_MS = 1;
@@ -239,7 +239,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
           iconAnchor: [size / 2, size - 2],
         });
       },
-      []
+      [],
     );
 
     const createArrowIcon = useCallback((course: number, size: number = 34) => {
@@ -251,8 +251,8 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
           }deg); width: ${size}px; height: ${size}px; display: flex; align-items: center; justify-content: center;">
             <div style="display: flex; flex-direction: column; align-items: center; margin-top: -3px;">
               <svg width="${Math.round(size * 0.75)}" height="${Math.round(
-          size * 0.75
-        )}" viewBox="0 0 24 24" fill="none" style="filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.7));">
+                size * 0.75,
+              )}" viewBox="0 0 24 24" fill="none" style="filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.7));">
                 <path d="M7 6L12 11L17 6" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
                 <path d="M7 14L12 19L17 14" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
@@ -324,11 +324,14 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         });
 
         marker.addTo(arrowLayerRef.current);
-        marker.bindTooltip(`Speed: ${startPt.speed?.toFixed(1) || "N/A"} km/h`, {
-          permanent: false,
-          direction: "top",
-          offset: [0, -10],
-        });
+        marker.bindTooltip(
+          `Speed: ${startPt.speed?.toFixed(1) || "N/A"} km/h`,
+          {
+            permanent: false,
+            direction: "top",
+            offset: [0, -10],
+          },
+        );
 
         allArrowMarkersRef.current.push(marker);
       }
@@ -340,9 +343,10 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         if (allArrowMarkersRef.current.length >= MAX_VISIBLE_ARROWS) break;
 
         const point = data[i];
-        const dist = L.latLng(lastPoint.latitude, lastPoint.longitude).distanceTo(
-          L.latLng(point.latitude, point.longitude)
-        );
+        const dist = L.latLng(
+          lastPoint.latitude,
+          lastPoint.longitude,
+        ).distanceTo(L.latLng(point.latitude, point.longitude));
 
         if (dist === 0) {
           lastPoint = point;
@@ -351,13 +355,17 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
         let segmentCovered = 0;
 
-        while (distanceSinceLastArrow + (dist - segmentCovered) >= arrowSpacing) {
+        while (
+          distanceSinceLastArrow + (dist - segmentCovered) >=
+          arrowSpacing
+        ) {
           const distanceToNextArrow = arrowSpacing - distanceSinceLastArrow;
           segmentCovered += distanceToNextArrow;
 
           const fraction = segmentCovered / dist;
           const lat =
-            lastPoint.latitude + (point.latitude - lastPoint.latitude) * fraction;
+            lastPoint.latitude +
+            (point.latitude - lastPoint.latitude) * fraction;
           const lng =
             lastPoint.longitude +
             (point.longitude - lastPoint.longitude) * fraction;
@@ -374,7 +382,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
           const bearing = getBearing(
             L.latLng(lastPoint.latitude, lastPoint.longitude),
-            L.latLng(point.latitude, point.longitude)
+            L.latLng(point.latitude, point.longitude),
           );
 
           const arrowIcon = createArrowIcon(bearing, arrowSize);
@@ -386,11 +394,14 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
           marker.addTo(arrowLayerRef.current);
 
-          marker.bindTooltip(`Speed: ~${point.speed?.toFixed(1) || "N/A"} km/h`, {
-            permanent: false,
-            direction: "top",
-            offset: [0, -10],
-          });
+          marker.bindTooltip(
+            `Speed: ~${point.speed?.toFixed(1) || "N/A"} km/h`,
+            {
+              permanent: false,
+              direction: "top",
+              offset: [0, -10],
+            },
+          );
 
           marker.on("click", () => {
             const formattedTime = new Date(point.createdAt).toLocaleTimeString(
@@ -404,7 +415,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                 second: "2-digit",
                 hour12: true,
                 timeZone: "UTC",
-              }
+              },
             );
 
             marker
@@ -438,7 +449,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
     </div>
   </div>
 </div>
-`
+`,
               )
               .openPopup();
           });
@@ -449,7 +460,13 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         distanceSinceLastArrow += dist - segmentCovered;
         lastPoint = point;
       }
-    }, [data, createArrowIcon, effectiveShowArrows, getArrowSpacingForZoom, getBearing]);
+    }, [
+      data,
+      createArrowIcon,
+      effectiveShowArrows,
+      getArrowSpacingForZoom,
+      getBearing,
+    ]);
 
     const createStopIcon = (isActive: boolean) =>
       L.divIcon({
@@ -475,7 +492,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         if (!el) return;
 
         const rotator = el.querySelector(
-          ".vehicle-rotator"
+          ".vehicle-rotator",
         ) as HTMLElement | null;
         if (!rotator) return;
 
@@ -490,7 +507,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
         rotator.style.transform = `rotate(${currentAngleRef.current}deg) translateZ(0)`;
       },
-      []
+      [],
     );
 
     // Initialize map once
@@ -510,6 +527,9 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         zoomControl: false,
         fadeAnimation: true,
         zoomAnimation: true,
+        zoomSnap: 0,
+        zoomDelta: 1,
+        scrollWheelZoom: false,
       });
 
       tileLayerRef.current = L.tileLayer(
@@ -522,7 +542,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
           updateWhenIdle: true,
           keepBuffer: 2,
           crossOrigin: true,
-        }
+        },
       ).addTo(map);
 
       mapRef.current = map;
@@ -530,7 +550,145 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
       let dragResumeTimer: ReturnType<typeof setTimeout> | null = null;
 
+      // Custom smooth wheel / trackpad / pinch-to-zoom handler.
+      // Leaflet's built-in ScrollWheelZoom drops events during its 250ms
+      // _animatingZoom lock and quantizes tiny trackpad deltas via zoomSnap.
+      const containerEl = mapContainerRef.current;
+      let wheelRafId: number | null = null;
+      let wheelSettleTimer: ReturnType<typeof setTimeout> | null = null;
+      let isWheelZooming = false;
+      let currentWheelZoom = map.getZoom();
+      let targetWheelZoom = currentWheelZoom;
+      let wheelCursorPoint = L.point(0, 0);
+      let wheelAnchorLatLng = map.getCenter();
+
+      const cancelWheelZoom = () => {
+        if (wheelRafId !== null) {
+          cancelAnimationFrame(wheelRafId);
+          wheelRafId = null;
+        }
+        if (wheelSettleTimer !== null) {
+          clearTimeout(wheelSettleTimer);
+          wheelSettleTimer = null;
+        }
+        isWheelZooming = false;
+      };
+
+      const finishWheelZoom = () => {
+        wheelSettleTimer = null;
+        if (!isWheelZooming || !mapRef.current) return;
+        isWheelZooming = false;
+        const finalZoom = (map as any)._limitZoom(currentWheelZoom);
+        const finalCenter = map.getCenter();
+        if (map.options.zoomAnimation) {
+          // _animateZoom with noUpdate=false keeps existing tiles visible
+          // (noPrune=true) while loading new-level tiles, avoiding gray flashes.
+          (map as any)._animateZoom(finalCenter, finalZoom, true, false);
+        } else {
+          (map as any)._resetView(finalCenter, finalZoom);
+        }
+      };
+
+      const stepWheelZoom = () => {
+        wheelRafId = null;
+        if (!isWheelZooming || !mapRef.current) return;
+
+        const diff = targetWheelZoom - currentWheelZoom;
+        const prevZoom = currentWheelZoom;
+        if (Math.abs(diff) < 0.005) {
+          currentWheelZoom = targetWheelZoom;
+        } else {
+          currentWheelZoom += diff * 0.32;
+        }
+
+        if (currentWheelZoom !== prevZoom) {
+          const viewHalf = map.getSize().divideBy(2);
+          const cursorOffset = wheelCursorPoint.subtract(viewHalf);
+          const newCenter = map.unproject(
+            map
+              .project(wheelAnchorLatLng, currentWheelZoom)
+              .subtract(cursorOffset),
+            currentWheelZoom,
+          );
+
+          (map as any)._move(newCenter, currentWheelZoom, {
+            pinch: true,
+            round: false,
+          });
+        }
+
+        if (currentWheelZoom !== targetWheelZoom) {
+          wheelRafId = requestAnimationFrame(stepWheelZoom);
+        } else {
+          if (wheelSettleTimer !== null) {
+            clearTimeout(wheelSettleTimer);
+          }
+          wheelSettleTimer = setTimeout(finishWheelZoom, 120);
+        }
+      };
+
+      const handleWheel = (e: WheelEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (!e.deltaY) return;
+
+        let pixelDelta = -e.deltaY;
+        if (e.deltaMode === 1) {
+          pixelDelta *= 20;
+        } else if (e.deltaMode === 2) {
+          pixelDelta *= 60;
+        }
+
+        const zoomDelta = e.ctrlKey
+          ? Math.max(-0.5, Math.min(0.5, pixelDelta * 0.012))
+          : Math.max(-0.8, Math.min(0.8, pixelDelta / 150));
+
+        const minZoom = map.getMinZoom();
+        const maxZoom = map.getMaxZoom();
+        const baseZoom = isWheelZooming ? targetWheelZoom : map.getZoom();
+        const nextTargetZoom = Math.min(
+          maxZoom,
+          Math.max(minZoom, baseZoom + zoomDelta),
+        );
+
+        if (nextTargetZoom === baseZoom && !isWheelZooming) return;
+
+        const nextCursorPoint = map.mouseEventToContainerPoint(e);
+        if (!isWheelZooming) {
+          if ((map as any)._animatingZoom) {
+            (map as any)._onZoomTransitionEnd();
+          }
+          map.stop();
+          (map as any)._moveStart(true, false);
+          isWheelZooming = true;
+          currentWheelZoom = map.getZoom();
+          wheelCursorPoint = nextCursorPoint;
+          wheelAnchorLatLng = map.containerPointToLatLng(wheelCursorPoint);
+        } else if (
+          Math.abs(nextCursorPoint.x - wheelCursorPoint.x) >= 2 ||
+          Math.abs(nextCursorPoint.y - wheelCursorPoint.y) >= 2
+        ) {
+          wheelCursorPoint = nextCursorPoint;
+          wheelAnchorLatLng = map.containerPointToLatLng(wheelCursorPoint);
+        }
+
+        targetWheelZoom = nextTargetZoom;
+
+        if (wheelSettleTimer !== null) {
+          clearTimeout(wheelSettleTimer);
+          wheelSettleTimer = null;
+        }
+
+        if (wheelRafId === null) {
+          wheelRafId = requestAnimationFrame(stepWheelZoom);
+        }
+      };
+
+      containerEl.addEventListener("wheel", handleWheel, { passive: false });
+
       const handleDragStart = () => {
+        cancelWheelZoom();
         if (dragResumeTimer) {
           clearTimeout(dragResumeTimer);
           dragResumeTimer = null;
@@ -562,6 +720,8 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       map.on("zoomend", handleZoomEnd);
 
       return () => {
+        cancelWheelZoom();
+        containerEl.removeEventListener("wheel", handleWheel);
         if (dragResumeTimer) {
           clearTimeout(dragResumeTimer);
         }
@@ -601,7 +761,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       }
 
       tileLayerRef.current.setUrl(
-        `https://{s}.google.com/vt/lyrs=${lyrsParam}&x={x}&y={y}&z={z}&scale=2`
+        `https://{s}.google.com/vt/lyrs=${lyrsParam}&x={x}&y={y}&z={z}&scale=2`,
       );
     }, [isSatelliteView, showTraffic]);
 
@@ -627,7 +787,9 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       if (completeRoute.length > 1) {
         if (polylineRef.current) polylineRef.current.remove();
 
-        const routeCoordinates = completeRoute.map((point) => point.coordinates);
+        const routeCoordinates = completeRoute.map(
+          (point) => point.coordinates,
+        );
 
         polylineRef.current = L.polyline(routeCoordinates, {
           color: "#0ea5e9",
@@ -667,7 +829,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
             second: "2-digit",
             hour12: true,
             timeZone: "UTC",
-          }
+          },
         );
 
         startFlagRef.current = L.marker([startLat, startLng], {
@@ -744,7 +906,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
             second: "2-digit",
             hour12: true,
             timeZone: "UTC",
-          }
+          },
         );
 
         endFlagRef.current = L.marker([endLat, endLng], {
@@ -821,7 +983,14 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         }).addTo(map);
         setIsRouteDrawn(true);
       }
-    }, [data, completeRoute, startAddress, endAddress, createFlagIcon, createVehicleIcon]);
+    }, [
+      data,
+      completeRoute,
+      startAddress,
+      endAddress,
+      createFlagIcon,
+      createVehicleIcon,
+    ]);
 
     // Keep ref in sync with the latest callback
     useEffect(() => {
@@ -892,7 +1061,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
       for (let i = 0; i < points.length - 1; i++) {
         const d = L.latLng(points[i].latlng).distanceTo(
-          L.latLng(points[i + 1].latlng)
+          L.latLng(points[i + 1].latlng),
         );
         distances.push(d);
       }
@@ -902,8 +1071,8 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
           ? 0
           : Math.max(
               ((d / PLAYBACK_METERS_PER_SEC) * 1000) / playbackSpeed,
-              MIN_SEGMENT_MS
-            )
+              MIN_SEGMENT_MS,
+            ),
       );
 
       const player = new MarkerPlayer(
@@ -912,7 +1081,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         adjustedDurations,
         {
           icon: createVehicleIcon(),
-        }
+        },
       );
 
       markerPlayerRef.current = player;
@@ -952,7 +1121,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
           const targetPx = map.latLngToContainerPoint(latlng);
           const distPx = Math.hypot(
             targetPx.x - centerPx.x,
-            targetPx.y - centerPx.y
+            targetPx.y - centerPx.y,
           );
 
           if (distPx >= 1.5) {
@@ -1054,12 +1223,12 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       <span style="color: #6b7280; font-weight: 500;">From:</span>
       <span style="color: #111827;">${new Date(stop.startTime).toLocaleString(
         "en-GB",
-        { timeZone: "UTC" }
+        { timeZone: "UTC" },
       )}</span>
       <span style="color: #6b7280; font-weight: 500;">To:</span>
       <span style="color: #111827;">${new Date(stop.endTime).toLocaleString(
         "en-GB",
-        { timeZone: "UTC" }
+        { timeZone: "UTC" },
       )}</span>
       <span style="color: #6b7280; font-weight: 500;">Duration:</span>
       <span style="color: #111827;">${stop.duration}</span>
@@ -1132,7 +1301,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
       for (let i = 0; i < data.length - 1; i++) {
         const d = L.latLng(data[i].latitude, data[i].longitude).distanceTo(
-          L.latLng(data[i + 1].latitude, data[i + 1].longitude)
+          L.latLng(data[i + 1].latitude, data[i + 1].longitude),
         );
         distances.push(d);
       }
@@ -1144,8 +1313,8 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
           ? 0
           : Math.max(
               ((d / PLAYBACK_METERS_PER_SEC) * 1000) / playbackSpeed,
-              MIN_SEGMENT_MS
-            )
+              MIN_SEGMENT_MS,
+            ),
       );
 
       markerPlayerRef.current.setDuration(durations);
@@ -1174,7 +1343,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         }, 150),
         setTimeout(() => {
           mapRef.current?.invalidateSize();
-        }, 450)
+        }, 450),
       );
     }, []);
 
@@ -1255,8 +1424,8 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
       const target: L.LatLngExpression | null = marker
         ? marker.getLatLng()
         : data.length > 0
-        ? [data[0].latitude, data[0].longitude]
-        : null;
+          ? [data[0].latitude, data[0].longitude]
+          : null;
 
       if (!target) return;
 
@@ -1298,7 +1467,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
 
         for (let i = 0; i < data.length; i++) {
           const dist = L.latLng(data[i].latitude, data[i].longitude).distanceTo(
-            markerPos
+            markerPos,
           );
           if (dist < minDist) {
             minDist = dist;
@@ -1316,7 +1485,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
           }
         }
       },
-      [data, formatVehicleBadgeHtml]
+      [data, formatVehicleBadgeHtml],
     );
 
     // Expose seekToProgress for external callers (e.g. graph click)
@@ -1389,7 +1558,11 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   </svg>
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
+              <TooltipContent
+                side="right"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
                 {isSatelliteView ? "Normal Map" : "Satellite View"}
               </TooltipContent>
             </Tooltip>
@@ -1410,7 +1583,11 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   <LiaTrafficLightSolid className="w-5 h-5" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
+              <TooltipContent
+                side="right"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
                 {showTraffic ? "Hide Traffic" : "Show Traffic"}
               </TooltipContent>
             </Tooltip>
@@ -1443,7 +1620,11 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   </svg>
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
+              <TooltipContent
+                side="right"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
                 Zoom In
               </TooltipContent>
             </Tooltip>
@@ -1472,7 +1653,11 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   </svg>
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
+              <TooltipContent
+                side="right"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
                 Zoom Out
               </TooltipContent>
             </Tooltip>
@@ -1500,7 +1685,11 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   )}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
+              <TooltipContent
+                side="right"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
                 {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               </TooltipContent>
             </Tooltip>
@@ -1523,7 +1712,11 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   <LocateFixed className="w-4 h-4" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
+              <TooltipContent
+                side="right"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
                 {isAutoFollow ? "Following Vehicle" : "Re-center on Vehicle"}
               </TooltipContent>
             </Tooltip>
@@ -1544,7 +1737,11 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   <Gauge className="w-4 h-4" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
+              <TooltipContent
+                side="right"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
                 {showSpeedBadge ? "Hide Speed" : "Show Speed"}
               </TooltipContent>
             </Tooltip>
@@ -1560,12 +1757,18 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                       : "text-foreground hover:bg-secondary/80"
                   }`}
                   onClick={handleToggleArrows}
-                  aria-label={effectiveShowArrows ? "Hide Arrows" : "Show Arrows"}
+                  aria-label={
+                    effectiveShowArrows ? "Hide Arrows" : "Show Arrows"
+                  }
                 >
                   <Route className="w-4 h-4" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" className="z-[100000]" style={{ zIndex: 100000 }}>
+              <TooltipContent
+                side="right"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
                 {effectiveShowArrows ? "Hide Arrows" : "Show Arrows"}
               </TooltipContent>
             </Tooltip>
@@ -1578,7 +1781,9 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                 <button
                   type="button"
                   onClick={handleToggleArrows}
-                  aria-label={effectiveShowArrows ? "Hide Arrows" : "Show Arrows"}
+                  aria-label={
+                    effectiveShowArrows ? "Hide Arrows" : "Show Arrows"
+                  }
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border shadow-md backdrop-blur-md cursor-pointer transition-colors ${
                     effectiveShowArrows
                       ? "bg-card/90 text-foreground border-border/80 hover:bg-secondary/90"
@@ -1586,11 +1791,19 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
                   }`}
                 >
                   <Route className="w-3.5 h-3.5" />
-                  <span>{effectiveShowArrows ? "Hide Arrows" : "Show Arrows"}</span>
+                  <span>
+                    {effectiveShowArrows ? "Hide Arrows" : "Show Arrows"}
+                  </span>
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="left" className="z-[100000]" style={{ zIndex: 100000 }}>
-                {effectiveShowArrows ? "Hide route direction arrows" : "Show route direction arrows"}
+              <TooltipContent
+                side="left"
+                className="z-[100000]"
+                style={{ zIndex: 100000 }}
+              >
+                {effectiveShowArrows
+                  ? "Hide route direction arrows"
+                  : "Show route direction arrows"}
               </TooltipContent>
             </Tooltip>
           </div>
@@ -1646,7 +1859,7 @@ const VehicleMapInner = forwardRef<VehicleMapHandle, VehicleMapProps>(
         `}</style>
       </div>
     );
-  }
+  },
 );
 
 VehicleMapInner.displayName = "VehicleMap";

@@ -805,8 +805,6 @@ function HistoryReportContent() {
 
       const targetId = selectedVehicle || uniqueIdFromUrl;
       if (targetId && hasGenerated) {
-        clearPlaybackState();
-
         const foundBle = (bleDevicesData?.devices || []).find(
           (d: any) =>
             String(d.deviceId) === String(targetId) ||
@@ -822,6 +820,19 @@ function HistoryReportContent() {
 
         const activeId = resolvedDeviceId || String(targetId);
 
+        const isSameFilters =
+          apiFilters.uniqueId === activeId &&
+          apiFilters.deviceId === resolvedDeviceId &&
+          apiFilters.from === fromIso &&
+          apiFilters.to === toIso &&
+          Boolean(apiFilters.isBle) === Boolean(isCurrentBle);
+
+        if (isSameFilters) {
+          return;
+        }
+
+        clearPlaybackState();
+
         setApiFilters({
           uniqueId: activeId,
           deviceId: resolvedDeviceId,
@@ -835,7 +846,7 @@ function HistoryReportContent() {
         syncUrlParams(activeId, fromIso, toIso, isCurrentBle);
       }
     },
-    [selectedVehicle, uniqueIdFromUrl, hasGenerated, isCurrentBle, bleDevicesData, selectedVehicleObj, clearPlaybackState, syncUrlParams]
+    [selectedVehicle, uniqueIdFromUrl, hasGenerated, isCurrentBle, bleDevicesData, selectedVehicleObj, apiFilters, clearPlaybackState, syncUrlParams]
   );
 
   const { odometerDistance, summedDistance } = useMemo(() => {
@@ -950,8 +961,6 @@ function HistoryReportContent() {
       setSelectedVehicle(finalUniqueId);
     }
 
-    clearPlaybackState();
-
     const { from: todayFrom, to: todayTo } = getTodayUtcRange();
     const finalFrom = fromDate || todayFrom;
     const finalTo = toDate || todayTo;
@@ -970,6 +979,20 @@ function HistoryReportContent() {
       : undefined;
 
     const activeId = resolvedDeviceId || String(finalUniqueId);
+
+    const isSameFilters =
+      hasGenerated &&
+      apiFilters.uniqueId === activeId &&
+      apiFilters.deviceId === resolvedDeviceId &&
+      apiFilters.from === finalFrom &&
+      apiFilters.to === finalTo &&
+      Boolean(apiFilters.isBle) === Boolean(isCurrentBle);
+
+    if (isSameFilters) {
+      return;
+    }
+
+    clearPlaybackState();
 
     setApiFilters({
       uniqueId: activeId,
