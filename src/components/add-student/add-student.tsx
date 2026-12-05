@@ -490,11 +490,11 @@ export default function AddStudentForm({
       return;
     }
 
-    // --- 3️⃣ Utility: remove empty / undefined fields from object ---
+    // --- 3️⃣ Utility: remove empty string / undefined fields (preserve null so deselected relations clear on backend) ---
     const cleanObject = (obj) =>
       Object.fromEntries(
         Object.entries(obj).filter(
-          ([, value]) => value !== "" && value !== null && value !== undefined
+          ([, value]) => value !== "" && value !== undefined
         )
       );
 
@@ -508,9 +508,9 @@ export default function AddStudentForm({
         className: student.className,
         section: student.section,
         gender: student.gender,
-        routeObjId: student.routeObjId,
-        pickupGeoId: student.pickupGeoId,
-        dropGeoId: student.dropGeoId,
+        routeObjId: student.routeObjId || null,
+        pickupGeoId: student.pickupGeoId || null,
+        dropGeoId: student.dropGeoId || null,
       };
 
       if (hasDOB) {
@@ -625,6 +625,7 @@ export default function AddStudentForm({
                   searchPlaceholder="Search school..."
                   emptyMessage="No schools found"
                   width="w-full"
+                  allowDeselect
                 />
               </div>
             )}
@@ -646,6 +647,7 @@ export default function AddStudentForm({
                     emptyMessage="No branches found"
                     width="w-full"
                     disabled={!selectedSchoolId}
+                    allowDeselect
                   />
                 </div>
               )}
@@ -677,6 +679,7 @@ export default function AddStudentForm({
                   onSearchChange={setParentSearch}
                   open={parentOpen}
                   onOpenChange={handleParentOpenChange}
+                  allowDeselect
                 />
                 <Button
                   type="button"

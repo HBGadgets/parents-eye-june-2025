@@ -430,6 +430,7 @@ export const StudentCard: React.FC<StudentCardProps> = ({
             disabled={!branchSelected}
             open={routeOpen} // ✅ Control open state
             onOpenChange={onRouteOpenChange} // ✅ Handle open change
+            allowDeselect
           />
         </div>
 
@@ -465,6 +466,7 @@ export const StudentCard: React.FC<StudentCardProps> = ({
             }
             open={pickupOpen}
             onOpenChange={handlePickupOpenChange}
+            allowDeselect
           />
         </div>
 
@@ -498,6 +500,7 @@ export const StudentCard: React.FC<StudentCardProps> = ({
             }
             open={dropOpen}
             onOpenChange={handleDropOpenChange}
+            allowDeselect
           />
         </div>
       </div>

@@ -56,6 +56,9 @@ interface ComboboxProps {
   // Select All option
   showSelectAll?: boolean;
   selectAllLabel?: string;
+
+  // Single-select deselect option
+  allowDeselect?: boolean;
 }
 
 export function Combobox({
@@ -88,6 +91,9 @@ export function Combobox({
   // Select All
   showSelectAll = true,
   selectAllLabel = "Select All",
+
+  // Single-select deselect
+  allowDeselect = false,
 }: ComboboxProps) {
   // Internal state for uncontrolled mode
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -176,13 +182,17 @@ export function Combobox({
   const handleSingleSelect = React.useCallback(
     (currentValue: string) => {
       console.log("🖱️ Combobox handleSingleSelect:", currentValue);
-      setValue(currentValue);
+      if (allowDeselect && value === currentValue) {
+        setValue(undefined);
+      } else {
+        setValue(currentValue);
+      }
 
       if (shouldCloseOnSelect) {
         setOpen(false);
       }
     },
-    [setValue, setOpen, shouldCloseOnSelect]
+    [allowDeselect, value, setValue, setOpen, shouldCloseOnSelect]
   );
 
   // Multi select handler
@@ -386,7 +396,35 @@ export function Combobox({
               <span className="truncate">{displayText}</span>
             )}
           </div>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <div className="flex items-center gap-1 ml-2 shrink-0">
+            {allowDeselect && !multiple && value && !disabled && (
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label="Clear selection"
+                className="rounded-sm p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setValue(undefined);
+                  }
+                }}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setValue(undefined);
+                }}
+              >
+                <X className="h-3.5 w-3.5" />
+              </span>
+            )}
+            <ChevronsUpDown className="h-4 w-4 opacity-50" />
+          </div>
         </Button>
       </PopoverTrigger>
       <PopoverContent
