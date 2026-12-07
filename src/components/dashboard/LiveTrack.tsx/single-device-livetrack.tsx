@@ -28,7 +28,7 @@ import { GeofenceForm } from "./form/GeofenceForm";
 import { useGeofence, useGeofenceByUniqueId } from "@/hooks/useGeofence";
 import { calculateTimeSince } from "@/util/calculateTimeSince";
 import { Geofence } from "@/interface/modal";
-// import { useDistance } from "@/hooks/useDistance";
+import { useDistance } from "@/hooks/useDistance";
 import { reverseGeocodeMapTiler } from "@/hooks/useReverseGeocoding";
 import { useSmoothSocketSpeed } from "@/hooks/useSmoothRandomSpeed";
 import StopChildrenList from "../route/StopChildrenList";
@@ -477,7 +477,7 @@ const SingleDeviceLiveTrack: React.FC<SingleDeviceLiveTrackProps> = ({
   const startPointRef = useRef<[number, number] | null>(null);
   const targetPointRef = useRef<[number, number] | null>(null);
   const currentPathRef = useRef<[number, number][]>([]);
-  // const { distance } = useDistance(vehicle?.uniqueId);
+  const { distance, isLoading: isDistanceLoading } = useDistance(vehicle?.uniqueId);
   const maxPathPoints = 500;
   const animationDuration = 10000;
   const samplingInterval = 500;
@@ -983,7 +983,16 @@ const SingleDeviceLiveTrack: React.FC<SingleDeviceLiveTrackProps> = ({
             {vehicle?.todayKm?.toFixed(2)}{" "}
             km
           </div>
-          <div>Odometer: {`${((vehicle?.attributes?.totalDistance!) / 1000).toFixed(2)} km`}</div>
+          <div>
+            Odometer:{" "}
+            {isDistanceLoading
+              ? "loading..."
+              : `${
+                  (distance as any)?.totalDistance != null
+                    ? Number((distance as any).totalDistance).toFixed(2)
+                    : "0.00"
+                } km`}
+          </div>
           <div>
             Speed Limit: {vehicle?.speedLimit && `${vehicle.speedLimit} km/h`}
           </div>
