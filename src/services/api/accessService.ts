@@ -2,7 +2,7 @@ import api from "@/lib/axios";
 import { UserAccessPermissions } from "@/store/authStore";
 
 export interface ToggleAccessPayload {
-  category: "master" | "school" | "users" | "reports";
+  category: "master" | "school" | "users" | "reports" | "parentStatus";
   feature: string;
   value: boolean;
 }

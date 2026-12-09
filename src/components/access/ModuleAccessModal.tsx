@@ -23,7 +23,10 @@ import {
   LayoutGrid,
   School as SchoolIcon,
   FileBarChart2,
+  UserCheck,
 } from "lucide-react";
+
+export type PermissionCategory = "master" | "school" | "reports" | "parentStatus";
 
 export interface PermissionModuleMeta {
   key: string;
@@ -32,7 +35,7 @@ export interface PermissionModuleMeta {
 }
 
 export const MODULE_PERMISSIONS_SCHEMA: Record<
-  "master" | "school" | "reports",
+  PermissionCategory,
   PermissionModuleMeta[]
 > = {
   master: [
@@ -72,10 +75,18 @@ export const MODULE_PERMISSIONS_SCHEMA: Record<
     { key: "pickupAndDrop", label: "Pickup And Drop", description: "Student pickup & drop status" },
     // { key: "ePoliceReport", label: "e-Police Report", description: "Police submission report" },
   ],
+  parentStatus: [
+    { key: "pickupBusStopAlert", label: "Pickup Bus Stop Alert: Bus Entered", description: "Bus Has Entered Geofence (Pickup)" },
+    { key: "pickupFromBusStop", label: "Pickup From Bus Stop", description: "Picked Up Students From Bus Stop" },
+    { key: "schoolArrival", label: "School Arrival", description: "Bus Reached School At Time" },
+    { key: "schoolDeparture", label: "School Departure", description: "Bus Left From School" },
+    { key: "dropBusStopAlert", label: "Drop Bus Stop Alert: Bus Entered", description: "Bus Has Entered Geofence (Drop-Off)" },
+    { key: "dropOff", label: "Drop-Off", description: "Child Dropped At Bus Stop" },
+  ],
 };
 
 export const getSchemaForCategory = (
-  category: "master" | "school" | "reports",
+  category: PermissionCategory,
   targetType: "school" | "branch" | "branchGroup"
 ): PermissionModuleMeta[] => {
   const list = MODULE_PERMISSIONS_SCHEMA[category];
@@ -156,6 +167,14 @@ const DEFAULT_ACCESS: UserAccessPermissions = {
     pickupAndDrop: true,
     ePoliceReport: false,
   },
+  parentStatus: {
+    pickupBusStopAlert: true,
+    pickupFromBusStop: true,
+    schoolArrival: true,
+    schoolDeparture: true,
+    dropBusStopAlert: true,
+    dropOff: true,
+  },
 };
 
 interface ModuleAccessModalProps {
@@ -181,6 +200,7 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("master");
+  const tabsListRef = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isOpen || !targetId) return;
@@ -205,6 +225,10 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
         },
         users: { ...DEFAULT_ACCESS.users, ...initialAccess.users },
         reports: { ...DEFAULT_ACCESS.reports, ...initialAccess.reports },
+        parentStatus: {
+          ...DEFAULT_ACCESS.parentStatus,
+          ...(initialAccess.parentControl?.parentStatus || initialAccess.parentStatus),
+        },
       });
       return;
     }
@@ -242,6 +266,10 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
             },
             users: { ...DEFAULT_ACCESS.users, ...fetched.users },
             reports: { ...DEFAULT_ACCESS.reports, ...fetched.reports },
+            parentStatus: {
+              ...DEFAULT_ACCESS.parentStatus,
+              ...(fetched.parentControl?.parentStatus || fetched.parentStatus),
+            },
           });
         }
       } catch (err: any) {
@@ -255,7 +283,7 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
   }, [isOpen, targetId, targetType, initialAccess]);
 
   const handleToggle = (
-    category: "master" | "school" | "reports",
+    category: PermissionCategory,
     feature: string,
     value: boolean
   ) => {
@@ -280,10 +308,10 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
   };
 
   const handleToggleAllCategory = (
-    category: "master" | "school" | "reports",
+    category: PermissionCategory,
     value: boolean
   ) => {
-    const updatedCategory: Record<string, boolean> = { ...(access[category] || {}) };
+    const updatedCategory: Record<string, boolean | undefined> = { ...(access[category] || {}) };
     getSchemaForCategory(category, targetType).forEach((item) => {
       updatedCategory[item.key] = value;
     });
@@ -308,9 +336,7 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
 
   const handleToggleAllGlobal = (value: boolean) => {
     const newAccess: UserAccessPermissions = { ...access };
-    (Object.keys(MODULE_PERMISSIONS_SCHEMA) as Array<
-      "master" | "school" | "reports"
-    >).forEach((cat) => {
+    (Object.keys(MODULE_PERMISSIONS_SCHEMA) as Array<PermissionCategory>).forEach((cat) => {
       newAccess[cat] = { ...(newAccess[cat] || {}) };
       getSchemaForCategory(cat, targetType).forEach((item) => {
         newAccess[cat]![item.key] = value;
@@ -330,8 +356,9 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
   const handleSave = async () => {
     setSaving(true);
     try {
+      const { parentStatus, parentControl: _ignoredParentControl, ...restAccess } = access;
       const payloadToSave: UserAccessPermissions = {
-        ...access,
+        ...restAccess,
         master: {
           ...(access.master || {}),
           ...(access.master?.routes !== undefined ? { route: access.master.routes } : {}),
@@ -340,6 +367,9 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
           ...(access.users || {}),
           ...(access.school?.driverApprove !== undefined ? { driverApprove: access.school.driverApprove } : {}),
           ...(access.school?.supervisorApprove !== undefined ? { supervisorApprove: access.school.supervisorApprove } : {}),
+        },
+        parentControl: {
+          parentStatus: parentStatus || DEFAULT_ACCESS.parentStatus,
         },
       };
 
@@ -366,7 +396,7 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
     }
   };
 
-  const getCategoryCount = (category: "master" | "school" | "reports") => {
+  const getCategoryCount = (category: PermissionCategory) => {
     const list = getSchemaForCategory(category, targetType);
     const active = list.filter((item) => access[category]?.[item.key] === true).length;
     return `${active}/${list.length}`;
@@ -375,7 +405,7 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+      <DialogContent className="max-w-[95vw] sm:max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
         {/* Header */}
         <DialogHeader className="p-5 border-b bg-muted/20">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -431,41 +461,63 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
         ) : (
           <Tabs
             value={activeTab}
-            onValueChange={setActiveTab}
+            onValueChange={(val) => {
+              setActiveTab(val);
+              requestAnimationFrame(() => {
+                const activeEl = tabsListRef.current?.querySelector<HTMLElement>(
+                  `[data-state="active"]`
+                );
+                activeEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
+              });
+            }}
             className="flex-1 flex flex-col overflow-hidden"
           >
             <div className="px-5 pt-3 pb-2 border-b bg-background">
-              <TabsList className="grid grid-cols-3 w-full h-11 p-1 bg-muted/60">
+              <TabsList
+                ref={tabsListRef}
+                className="flex justify-start w-full h-auto p-1 bg-muted/60 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [scroll-snap-type:inline_proximity]"
+              >
                 <TabsTrigger
                   value="master"
-                  className="flex items-center justify-center gap-1.5 text-xs font-semibold data-[state=checked]:bg-white data-[state=checked]:shadow-xs"
+                  className="flex-none sm:flex-1 px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap [scroll-snap-align:start] data-[state=active]:bg-white data-[state=active]:shadow-xs"
                 >
-                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
                   <span>Master</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-yellow-400/30 text-yellow-950 font-bold ml-1">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-yellow-400/30 text-yellow-950 font-bold">
                     {getCategoryCount("master")}
                   </span>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="school"
-                  className="flex items-center justify-center gap-1.5 text-xs font-semibold data-[state=checked]:bg-white data-[state=checked]:shadow-xs"
+                  className="flex-none sm:flex-1 px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap [scroll-snap-align:start] data-[state=active]:bg-white data-[state=active]:shadow-xs"
                 >
-                  <SchoolIcon className="h-3.5 w-3.5" />
+                  <SchoolIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>School</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-yellow-400/30 text-yellow-950 font-bold ml-1">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-yellow-400/30 text-yellow-950 font-bold">
                     {getCategoryCount("school")}
                   </span>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="reports"
-                  className="flex items-center justify-center gap-1.5 text-xs font-semibold data-[state=checked]:bg-white data-[state=checked]:shadow-xs"
+                  className="flex-none sm:flex-1 px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap [scroll-snap-align:start] data-[state=active]:bg-white data-[state=active]:shadow-xs"
                 >
-                  <FileBarChart2 className="h-3.5 w-3.5" />
+                  <FileBarChart2 className="h-3.5 w-3.5 shrink-0" />
                   <span>Reports</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-yellow-400/30 text-yellow-950 font-bold ml-1">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-yellow-400/30 text-yellow-950 font-bold">
                     {getCategoryCount("reports")}
+                  </span>
+                </TabsTrigger>
+
+                <TabsTrigger
+                  value="parentStatus"
+                  className="flex-none sm:flex-1 px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap [scroll-snap-align:start] data-[state=active]:bg-white data-[state=active]:shadow-xs"
+                >
+                  <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span>Parent Status</span>
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-yellow-400/30 text-yellow-950 font-bold">
+                    {getCategoryCount("parentStatus")}
                   </span>
                 </TabsTrigger>
               </TabsList>
@@ -477,7 +529,8 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
                   "master",
                   "school",
                   "reports",
-                ] as Array<"master" | "school" | "reports">
+                  "parentStatus",
+                ] as Array<PermissionCategory>
               ).map((category) => (
                 <TabsContent
                   key={category}
@@ -486,7 +539,7 @@ export const ModuleAccessModal: React.FC<ModuleAccessModalProps> = ({
                 >
                   <div className="flex items-center justify-between pb-2 border-b">
                     <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      {category} Features ({getSchemaForCategory(category, targetType).length})
+                      {category === "parentStatus" ? "Parent Status" : category} Features ({getSchemaForCategory(category, targetType).length})
                     </span>
                     <div className="flex gap-2">
                       <button

@@ -55,7 +55,27 @@ export interface UserAccessPermissions {
     ePoliceReport?: boolean;
     [key: string]: boolean | undefined;
   };
-  [key: string]: Record<string, boolean | undefined> | undefined;
+  parentControl?: {
+    parentStatus?: {
+      pickupBusStopAlert?: boolean;
+      pickupFromBusStop?: boolean;
+      schoolArrival?: boolean;
+      schoolDeparture?: boolean;
+      dropBusStopAlert?: boolean;
+      dropOff?: boolean;
+      [key: string]: boolean | undefined;
+    };
+  };
+  parentStatus?: {
+    pickupBusStopAlert?: boolean;
+    pickupFromBusStop?: boolean;
+    schoolArrival?: boolean;
+    schoolDeparture?: boolean;
+    dropBusStopAlert?: boolean;
+    dropOff?: boolean;
+    [key: string]: boolean | undefined;
+  };
+  [key: string]: Record<string, any> | undefined;
 }
 
 interface DecodedToken {
