@@ -2,8 +2,14 @@ import { z } from "zod";
 
 export const deviceSchema = z.object({
   name: z.string().min(1, "Device name is required"),
-  uniqueId: z.string().min(1, "Unique ID is required"),
-  sim: z.string().min(1, "SIM number is required"),
+  uniqueId: z
+    .string()
+    .min(1, "Unique ID is required")
+    .refine((val) => !/\s/.test(val), "IMEI number must not contain spaces"),
+  sim: z
+    .string()
+    .min(1, "SIM number is required")
+    .refine((val) => !/\s/.test(val), "SIM number must not contain spaces"),
   schoolId: z.string().optional(),
   branchId: z.string().optional(),
   routeObjId: z.string().optional(),

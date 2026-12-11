@@ -507,6 +507,12 @@ export function AddDeviceForm({
                     id="uniqueId"
                     placeholder="Enter IMEI number"
                     disabled={isLoading}
+                    onChange={(e) =>
+                      field.onChange(e.target.value.replace(/\s+/g, ""))
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === " ") e.preventDefault();
+                    }}
                   />
                 )}
               />
@@ -532,6 +538,12 @@ export function AddDeviceForm({
                     type="number"
                     placeholder="Enter SIM number"
                     disabled={isLoading}
+                    onChange={(e) =>
+                      field.onChange(e.target.value.replace(/\s+/g, ""))
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === " ") e.preventDefault();
+                    }}
                   />
                 )}
               />
