@@ -10,7 +10,7 @@ import {
   DialogContent,
   DialogClose,
 } from "@/components/ui/dialog";
-import { X, Trash2, FilterX } from "lucide-react";
+import { X, Trash2, FilterX, Upload } from "lucide-react";
 import { useExport } from "@/hooks/useExport";
 import { FloatingMenu } from "@/components/floatingMenu";
 import { DialogTitle } from "@radix-ui/react-dialog";
@@ -20,6 +20,10 @@ import type { Branch, Geofence, Route, School } from "@/interface/modal";
 import { useGeofence } from "@/hooks/useGeofence";
 import { getGeofenceCoumns } from "@/components/columns/columns";
 import { geofenceService } from "@/services/api/geofenceSerevice";
+import { excelFileUploadForGeofence } from "@/services/fileUploadService";
+import { ExcelUploader } from "@/components/excel-uploader/ExcelUploader";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { jwtDecode } from "jwt-decode";
 import Cookies from "js-cookie";
 import { Combobox } from "@/components/ui/combobox";
@@ -42,8 +46,27 @@ type Filters = {
 };
 
 export default function GeofenceClient() {
+  const queryClient = useQueryClient();
   const { exportToPDF, exportToExcel } = useExport();
   const [open, setOpen] = useState(false);
+  const [showUploadDialog, setShowUploadDialog] = useState(false);
+
+  const requiredHeaders = [
+    "geofenceName",
+    "lat",
+    "long",
+    "radius",
+    "address",
+    "pickupTime",
+    "dropTime",
+    "assignedToBranch",
+  ];
+
+  const geofenceCsvContent =
+    "geofenceName,lat,long,radius,address,pickupTime,dropTime,assignedToBranch\n" +
+    'KT Nagar Stop,21.1458,79.0882,150,"KT Nagar, Nagpur",07:35 AM,04:00 PM,FALSE\n' +
+    'Surya Nagar Stop,21.152,79.1105,120,"Surya Nagar, Nagpur",07:45 AM,04:10 PM,FALSE\n' +
+    "School Main Gate,21.16,79.095,200,School Campus,08:00 AM,02:30 PM,TRUE\n";
   const [pagination, setPagination] = useState({
     pageIndex: 0,
     pageSize: 10,
@@ -233,6 +256,47 @@ export default function GeofenceClient() {
     }
   };
 
+  // Bulk upload handler
+  const handleExcelUpload = useCallback(
+    async (
+      file: File,
+      selectedSchoolId: string,
+      selectedBranchId: string,
+      selectedRouteObjId?: string
+    ) => {
+      try {
+        const response = await excelFileUploadForGeofence(
+          file,
+          selectedSchoolId,
+          selectedBranchId,
+          selectedRouteObjId
+        );
+
+        toast.success("Upload successful", {
+          description: `${
+            response?.count || response?.data?.count || 0
+          } geofences imported successfully`,
+        });
+
+        queryClient.invalidateQueries({ queryKey: ["geofence"] });
+        queryClient.invalidateQueries({ queryKey: ["geofence-by-uniqueId"] });
+        setShowUploadDialog(false);
+        setPagination((p) => ({ ...p, pageIndex: 0 }));
+      } catch (error: any) {
+        const errorMessage =
+          error?.response?.data?.message ||
+          error?.message ||
+          "Failed to upload file. Please try again.";
+
+        toast.error("Upload failed", {
+          description: errorMessage,
+        });
+        throw error;
+      }
+    },
+    [queryClient]
+  );
+
   // Bulk delete handler
   const handleBulkDelete = useCallback(
     (selectedIds: (string | number)[]) => {
@@ -414,7 +478,15 @@ export default function GeofenceClient() {
           </div>
         </div>
 
-        <div>
+        <div className="flex gap-3 items-center">
+          <Button
+            onClick={() => setShowUploadDialog(true)}
+            variant="outline"
+            className="cursor-pointer shrink-0 whitespace-nowrap gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Bulk Upload
+          </Button>
           <Dialog>
             <DialogTrigger asChild>
               <Button className="cursor-pointer" onClick={handleAddGeofence}>
@@ -525,6 +597,22 @@ export default function GeofenceClient() {
           }
         }}
       />
+
+      {/* EXCEL UPLOAD DIALOG */}
+      <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
+        <DialogContent className="w-full max-w-[650px] sm:max-w-[650px]">
+          <ExcelUploader
+            onFileUpload={handleExcelUpload}
+            role={role}
+            tokenBranchGroupSchoolId={tokenSchoolId}
+            tokenBranchId={tokenBranchId}
+            tokenSchoolId={tokenSchoolId}
+            csvContent={geofenceCsvContent}
+            requiredHeaders={requiredHeaders}
+            showRouteDropdown
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

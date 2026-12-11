@@ -20,16 +20,26 @@ import { cn } from "@/lib/utils";
 import * as XLSX from "xlsx";
 import { LoadingSpinner } from "../ui/loading-spinner";
 import { Combobox, ComboboxItem } from "../ui/combobox";
-import { useSchoolDropdown, useBranchDropdown } from "@/hooks/useDropdown";
+import {
+  useSchoolDropdown,
+  useBranchDropdown,
+  useRouteDropdown,
+} from "@/hooks/useDropdown";
 
 interface ExcelUploaderProps {
-  onFileUpload?: (file: File, school: string, branch: string) => Promise<void>;
+  onFileUpload?: (
+    file: File,
+    school: string,
+    branch: string,
+    routeObjId?: string
+  ) => Promise<void>;
   role?: string;
   tokenSchoolId?: string;
   tokenBranchId?: string;
   tokenBranchGroupSchoolId?: string;
   requiredHeaders?: string[];
   csvContent?: string;
+  showRouteDropdown?: boolean;
 }
 
 export const ExcelUploader = ({
@@ -40,9 +50,11 @@ export const ExcelUploader = ({
   tokenBranchGroupSchoolId,
   requiredHeaders = [],
   csvContent,
+  showRouteDropdown = false,
 }: ExcelUploaderProps) => {
   const [selectedSchool, setSelectedSchool] = useState<string>("");
   const [selectedBranch, setSelectedBranch] = useState<string>("");
+  const [selectedRoute, setSelectedRoute] = useState<string>("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -50,10 +62,12 @@ export const ExcelUploader = ({
   // Track dropdown open states
   const [schoolDropdownOpen, setSchoolDropdownOpen] = useState(false);
   const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
+  const [routeDropdownOpen, setRouteDropdownOpen] = useState(false);
 
   // Track if dropdowns have been opened at least once
   const [hasOpenedSchool, setHasOpenedSchool] = useState(false);
   const [hasOpenedBranch, setHasOpenedBranch] = useState(false);
+  const [hasOpenedRoute, setHasOpenedRoute] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const hasInitialized = useRef(false);
@@ -84,6 +98,12 @@ export const ExcelUploader = ({
     role === "branchGroup"
   );
 
+  // Fetch routes when showRouteDropdown is enabled
+  const { data: routes, isLoading: isLoadingRoutes } = useRouteDropdown(
+    selectedBranch,
+    showRouteDropdown && hasOpenedRoute && !!selectedBranch
+  );
+
   // Upload is disabled if required fields are missing
   const isUploadDisabled = !effectiveSchoolId || !selectedBranch;
 
@@ -99,6 +119,17 @@ export const ExcelUploader = ({
     branches?.map((branch) => ({
       value: branch._id,
       label: branch.branchName || branch.name || "",
+    })) || [];
+
+  // Transform routes data to Combobox format
+  const routeItems: ComboboxItem[] =
+    (Array.isArray(routes) ? routes : []).map((route: any) => ({
+      value: route._id,
+      label: route.routeNumber
+        ? route.routeName
+          ? `${route.routeNumber} (${route.routeName})`
+          : route.routeNumber
+        : route.routeName || route.name || route._id,
     })) || [];
 
   // Auto-apply role-based defaults on mount
@@ -118,10 +149,19 @@ export const ExcelUploader = ({
     if (role === "branch" && tokenSchoolId && tokenBranchId) {
       setSelectedSchool(tokenSchoolId);
       setSelectedBranch(tokenBranchId);
+      if (showRouteDropdown) {
+        setHasOpenedRoute(true);
+      }
     }
 
     hasInitialized.current = true;
-  }, [role, tokenSchoolId, tokenBranchId, tokenBranchGroupSchoolId]);
+  }, [
+    role,
+    tokenSchoolId,
+    tokenBranchId,
+    tokenBranchGroupSchoolId,
+    showRouteDropdown,
+  ]);
 
   // Handle school dropdown open state
   const handleSchoolOpenChange = (open: boolean) => {
@@ -139,6 +179,14 @@ export const ExcelUploader = ({
     }
   };
 
+  // Handle route dropdown open state
+  const handleRouteOpenChange = (open: boolean) => {
+    setRouteDropdownOpen(open);
+    if (open && !hasOpenedRoute) {
+      setHasOpenedRoute(true);
+    }
+  };
+
   // Reset branch when school changes (only for superAdmin)
   useEffect(() => {
     if (role === "superAdmin") {
@@ -146,6 +194,14 @@ export const ExcelUploader = ({
       setHasOpenedBranch(false);
     }
   }, [selectedSchool, role]);
+
+  // Reset route when branch changes
+  useEffect(() => {
+    if (showRouteDropdown) {
+      setSelectedRoute("");
+      setHasOpenedRoute(false);
+    }
+  }, [selectedBranch, showRouteDropdown]);
 
   const isExcelFile = (file: File): boolean => {
     const allowedTypes = [
@@ -281,7 +337,12 @@ export const ExcelUploader = ({
     setIsUploading(true);
 
     try {
-      await onFileUpload?.(selectedFile, effectiveSchoolId, selectedBranch);
+      await onFileUpload?.(
+        selectedFile,
+        effectiveSchoolId,
+        selectedBranch,
+        showRouteDropdown ? selectedRoute || undefined : undefined
+      );
 
       toast.success("Upload successful", {
         description: `${selectedFile.name} uploaded successfully`,
@@ -293,10 +354,16 @@ export const ExcelUploader = ({
       if (role === "superAdmin") {
         setSelectedSchool("");
         setSelectedBranch("");
+        setSelectedRoute("");
         setHasOpenedSchool(false);
         setHasOpenedBranch(false);
+        setHasOpenedRoute(false);
       } else if (role === "school" || role === "branchGroup") {
         setSelectedBranch("");
+        setSelectedRoute("");
+        setHasOpenedRoute(false);
+      } else if (role === "branch") {
+        setSelectedRoute("");
       }
 
       if (fileInputRef.current) {
@@ -424,6 +491,33 @@ export const ExcelUploader = ({
                 />
               </div>
             )}
+          </div>
+        )}
+
+        {/* Route Dropdown */}
+        {showRouteDropdown && (
+          <div className="space-y-2">
+            <Label className="text-sm font-medium">
+              Route No. <span className="text-muted-foreground">(Optional)</span>
+            </Label>
+            <Combobox
+              items={routeItems}
+              value={selectedRoute}
+              onValueChange={(value) => setSelectedRoute(value || "")}
+              placeholder="Select Route No."
+              searchPlaceholder="Search route number..."
+              emptyMessage={
+                !selectedBranch
+                  ? "Select a branch first"
+                  : isLoadingRoutes
+                  ? "Loading..."
+                  : "No routes found"
+              }
+              width="w-full"
+              disabled={!selectedBranch || isUploading}
+              open={routeDropdownOpen}
+              onOpenChange={handleRouteOpenChange}
+            />
           </div>
         )}
 
