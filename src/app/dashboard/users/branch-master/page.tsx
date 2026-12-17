@@ -1128,7 +1128,14 @@ export default function BranchMaster() {
         <section className="flex space-x-4">
           <SearchComponent
             data={filterResults}
-            displayKey={["branchName", "username", "email", "branchMobile"]}
+            displayKey={[
+              "branchName",
+              "mobileNo",
+              "schoolId.schoolName",
+              "username",
+              "email",
+            ]}
+            placeholder="Search by branch, mobile, school..."
             onResults={handleSearchResults}
             className="w-[300px] mb-4"
           />
