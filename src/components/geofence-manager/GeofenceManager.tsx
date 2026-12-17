@@ -101,6 +101,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
   const geofenceLayerGroup = useRef<L.LayerGroup | null>(null);
   const tempLayerGroup = useRef<L.LayerGroup | null>(null);
   const lastLoadedEditId = useRef<string | null>(null);
+  const isUserSearchRef = useRef(false);
 
   const [geofences, setGeofences] = useState<GeofenceData[]>([]);
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
@@ -113,7 +114,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
   });
   const [isLoading, setIsLoading] = useState(false);
   const [currentGeofenceName, setCurrentGeofenceName] = useState("");
-  const [currentRadius, setCurrentRadius] = useState(100);
+  const [currentRadius, setCurrentRadius] = useState<number | "">(100);
   const [tempGeofence, setTempGeofence] = useState<GeofenceData | null>(null);
 
   // Form dropdown states
@@ -526,7 +527,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
           type: "radius",
           geofenceName: currentGeofenceName || `New Geofence`,
           coordinates: [[newCoords.lng, newCoords.lat]],
-          radius: currentRadius,
+          radius: typeof currentRadius === "number" ? currentRadius : undefined,
           pickupTime,
           dropTime,
         });
@@ -689,6 +690,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
   }, [locationSearchQuery]);
 
   useEffect(() => {
+    if (!isUserSearchRef.current) return;
     if (debouncedQuery.trim()) {
       searchLocation(debouncedQuery);
     } else {
@@ -696,6 +698,29 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
       setShowSearchResults(false);
     }
   }, [debouncedQuery]);
+
+  // Auto-hide search results after 5 seconds
+  useEffect(() => {
+    if (!showSearchResults) return;
+    const timer = setTimeout(() => {
+      setShowSearchResults(false);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [showSearchResults, searchResults]);
+
+  const handleLocationSearchChange = (value: string) => {
+    isUserSearchRef.current = true;
+    setLocationSearchQuery(value);
+  };
+
+  const handleLocationSearchFocus = () => {
+    isUserSearchRef.current = true;
+    if (searchResults.length > 0) {
+      setShowSearchResults(true);
+    } else if (locationSearchQuery.trim()) {
+      searchLocation(locationSearchQuery);
+    }
+  };
 
   // Location search functionality
   const searchLocation = async (query: string) => {
@@ -724,6 +749,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
     const lat = parseFloat(result.lat);
     const lng = parseFloat(result.lon);
 
+    isUserSearchRef.current = false;
     setCurrentCoords({ lat, lng });
     setLocationSearchQuery(result.display_name);
     setShowSearchResults(false);
@@ -739,7 +765,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
         result.display_name.split(",")[0] ||
         "New Geofence",
       coordinates: [[lng, lat]],
-      radius: currentRadius,
+      radius: typeof currentRadius === "number" ? currentRadius : undefined,
       pickupTime,
       dropTime,
     });
@@ -782,12 +808,12 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
     }
   };
 
-  const updateRadius = (radius: number) => {
+  const updateRadius = (radius: number | "") => {
     setCurrentRadius(radius);
     if (tempGeofence) {
       setTempGeofence({
         ...tempGeofence,
-        radius,
+        radius: radius === "" ? undefined : radius,
       });
     }
   };
@@ -854,7 +880,7 @@ const GeofenceManager: React.FC<GeofenceManagerProps> = ({
         geofenceName: currentGeofenceName || `${tag.name || tag.sn} Perimeter`,
         name: currentGeofenceName || `${tag.name || tag.sn} Perimeter`,
         coordinates: [[lng, lat]],
-        radius: currentRadius || 100,
+        radius: typeof currentRadius === "number" ? currentRadius : 100,
       });
       if (map.current) {
         map.current.setView([lat, lng], 16);
@@ -901,7 +927,12 @@ const saveGeofences = async () => {
   try {
     const lat = tempGeofence.coordinates?.[0]?.[1] || currentCoords.lat;
     const lng = tempGeofence.coordinates?.[0]?.[0] || currentCoords.lng;
-    const fenceRadius = tempGeofence.radius || currentRadius || 100;
+    const rawRadius =
+      currentRadius !== "" ? currentRadius : tempGeofence.radius;
+    const fenceRadius =
+      typeof rawRadius === "number" && !Number.isNaN(rawRadius)
+        ? rawRadius
+        : undefined;
     const fenceName = (
       currentGeofenceName ||
       tempGeofence.geofenceName ||
@@ -930,6 +961,12 @@ const saveGeofences = async () => {
 
     // GeoTag Mode: Send exact payload to POST /api/geofences
     if (targetType === "geotag") {
+      if (fenceRadius === undefined || fenceRadius < 1) {
+        toast.error("Radius is required");
+        setIsLoading(false);
+        return;
+      }
+
       const targetDeviceId =
         selectedGeoTag?._id || selectedGeoTag?.deviceId || selectedGeoTag?.sn;
       const targetChildId =
@@ -1092,9 +1129,11 @@ const saveGeofences = async () => {
         branches={branches}
         branchId={branchId}
         locationSearchQuery={locationSearchQuery}
-        setLocationSearchQuery={setLocationSearchQuery}
+        setLocationSearchQuery={handleLocationSearchChange}
         searchResults={searchResults}
         showSearchResults={showSearchResults}
+        setShowSearchResults={setShowSearchResults}
+        onSearchFocus={handleLocationSearchFocus}
         selectSearchResult={selectSearchResult}
         currentGeofenceName={currentGeofenceName}
         updateGeofenceName={updateGeofenceName}

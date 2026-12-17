@@ -36,11 +36,13 @@ interface Props {
   setLocationSearchQuery: (value: string) => void;
   searchResults: SearchResult[];
   showSearchResults: boolean;
+  setShowSearchResults?: (value: boolean) => void;
+  onSearchFocus?: () => void;
   selectSearchResult: (result: SearchResult) => void;
   currentGeofenceName: string;
   updateGeofenceName: (value: string) => void;
-  currentRadius: number;
-  updateRadius: (value: number) => void;
+  currentRadius: number | "";
+  updateRadius: (value: number | "") => void;
   currentCoords: Coords;
   updateCoordinates: (lat: number, lng: number) => void;
   openStreetView: () => void;
@@ -127,6 +129,8 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
   setLocationSearchQuery,
   searchResults,
   showSearchResults,
+  setShowSearchResults,
+  onSearchFocus,
   selectSearchResult,
   currentGeofenceName,
   updateGeofenceName,
@@ -353,7 +357,9 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
         <div className="flex justify-around items-center">
           {role === "superAdmin" && (
             <div className="space-y-2">
-              <Label>School</Label>
+              <Label>
+                School <span className="text-red-500">*</span>
+              </Label>
               <Combobox
                 items={schoolItems}
                 value={selectedSchool?._id}
@@ -371,7 +377,9 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
 
           {["superAdmin", "branchGroup", "school"].includes(role) && (
             <div className="space-y-2">
-              <Label>Branch</Label>
+              <Label>
+                Branch <span className="text-red-500">*</span>
+              </Label>
               <Combobox
                 items={branchItems}
                 value={selectedBranch?._id}
@@ -417,7 +425,9 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
           ) : (
             handleRouteSelect && (
               <div className="space-y-2">
-                <Label>Route</Label>
+                <Label>
+                  Route <span className="text-red-500">*</span>
+                </Label>
                 <Combobox
                   items={routeItems}
                   value={selectedRoute?._id}
@@ -444,6 +454,11 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
             placeholder="Search for a location..."
             value={locationSearchQuery}
             onChange={(e) => setLocationSearchQuery(e.target.value)}
+            onFocus={() => onSearchFocus?.()}
+            onClick={() => onSearchFocus?.()}
+            onBlur={() => {
+              setTimeout(() => setShowSearchResults?.(false), 200);
+            }}
             className="text-sm mt-1"
           />
           {showSearchResults && searchResults.length > 0 && (
@@ -462,7 +477,9 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
         </div>
 
         <div className="space-y-2">
-          <Label>Geofence Name</Label>
+          <Label>
+            Geofence Name <span className="text-red-500">*</span>
+          </Label>
           <Input
             type="text"
             placeholder="Enter geofence name"
@@ -473,12 +490,17 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
         </div>
 
         <div className="space-y-2">
-          <Label>Radius (meters)</Label>
+          <Label>
+            Radius (meters) <span className="text-red-500">*</span>
+          </Label>
           <Input
             type="number"
             placeholder="Enter radius in meters"
             value={currentRadius}
-            onChange={(e) => updateRadius(parseInt(e.target.value) || 100)}
+            onChange={(e) => {
+              const val = e.target.value;
+              updateRadius(val === "" ? "" : Number(val));
+            }}
             className="text-sm mt-1"
           />
         </div>
@@ -540,7 +562,9 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
         ) : (
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Pickup time</Label>
+              <Label>
+                Pickup time <span className="text-red-500">*</span>
+              </Label>
               <TimePicker12
                 date={pickupTime}
                 setDate={setPickupTime || (() => {})}
@@ -558,7 +582,9 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1">
-            <Label className="text-xs">Latitude</Label>
+            <Label className="text-xs">
+              Latitude <span className="text-red-500">*</span>
+            </Label>
             <Input
               type="number"
               step="0.000001"
@@ -571,7 +597,9 @@ const GeofenceConfigurationPanel: React.FC<Props> = ({
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Longitude</Label>
+            <Label className="text-xs">
+              Longitude <span className="text-red-500">*</span>
+            </Label>
             <Input
               type="number"
               step="0.000001"
