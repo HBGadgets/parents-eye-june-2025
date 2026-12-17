@@ -229,12 +229,12 @@ export function Navbar() {
               className="flex items-center"
             >
               <Image
-                width={180}
-                height={70}
-                src="/logo.svg"
-                alt="Logo"
+                width={168}
+                height={52}
+                src="/logo-navbar.svg"
+                alt="ParentsEye"
                 priority
-                className="h-12 sm:h-13 md:h-14 w-auto object-contain cursor-pointer -translate-y-1 md:-translate-y-1.5"
+                className="block h-10 sm:h-11 md:h-[52px] w-auto object-contain cursor-pointer"
               />
             </Link>
           </div>
@@ -305,25 +305,52 @@ export function Navbar() {
       {/* Right: AI Chatbot, NotificationSheet, Profile dropdown */}
       <div className="flex items-center gap-2 sm:gap-3.5 ml-auto z-[9999]">
         {/* AI Chatbot Button */}
+        <span className="relative isolate inline-flex shrink-0">
+        {/* Pulse halo behind the pill; paused while the assistant is open */}
+        {!isAiChatBotOpen && (
+          <span
+            aria-hidden="true"
+            className="ask-ai-pulse pointer-events-none absolute inset-0 -z-10 rounded-full bg-amber-500/60"
+          />
+        )}
         <button
           type="button"
           onClick={toggleAiChatBot}
+          aria-pressed={isAiChatBotOpen}
           className={cn(
-            "relative w-9 h-9 sm:w-10 sm:h-10 rounded-full p-0 transition-all duration-300 cursor-pointer flex items-center justify-center bg-transparent shrink-0 hover:scale-110",
-            isAiChatBotOpen && "scale-105 filter drop-shadow-[0_0_8px_rgba(217,119,6,0.7)]"
+            "group relative isolate overflow-hidden h-10 sm:h-11 pl-0.5 pr-4 sm:pr-5 rounded-full cursor-pointer flex items-center gap-2 shrink-0",
+            "bg-yellow-950 text-amber-50 ring-1 ring-inset ring-amber-300/25",
+            "shadow-[0_2px_8px_-2px_rgba(66,32,6,0.55)]",
+            "hover:bg-yellow-900 hover:shadow-[0_6px_16px_-4px_rgba(66,32,6,0.6)]",
+            "active:scale-[0.98]",
+            "transition-[transform,background-color,box-shadow] duration-150 ease-out",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-primary",
+            isAiChatBotOpen &&
+              "bg-yellow-900"
           )}
           title="parentseye.ai Assistant"
           aria-label="Toggle parentseye.ai Assistant"
         >
-          <FrameSequencePlayer
-            frameCount={60}
-            framePrefix="/background-remover/"
-            fps={35}
-            mode="pingpong"
-            paddingRatio={0.98}
-            className="w-full h-full object-contain pointer-events-none"
+          {/* Slow shine across the pill; stopped when the user prefers reduced motion */}
+          <span
+            aria-hidden="true"
+            className="ask-ai-shine pointer-events-none absolute inset-y-0 left-0 -z-10 w-1/3 bg-gradient-to-r from-transparent via-amber-100/20 to-transparent"
           />
+          <span className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white shadow-inner shrink-0">
+            <FrameSequencePlayer
+              frameCount={60}
+              framePrefix="/background-remover/"
+              fps={35}
+              mode="pingpong"
+              paddingRatio={0.98}
+              className="w-8 h-8 sm:w-9 sm:h-9 object-contain pointer-events-none"
+            />
+          </span>
+          <span className="text-sm sm:text-base font-semibold whitespace-nowrap leading-none">
+            Ask AI
+          </span>
         </button>
+        </span>
 
         <NotificationSheet />
         <ProfileDropdown />
