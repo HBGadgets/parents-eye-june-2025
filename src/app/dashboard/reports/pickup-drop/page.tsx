@@ -251,10 +251,13 @@ const usePickupDropData = ({
     ],
     queryFn: async () => {
       const params = new URLSearchParams({
-        period: period || "Custom",
         page: (pagination.pageIndex + 1).toString(),
         limit: pagination.pageSize.toString(),
       });
+
+      if (from || to) {
+        params.append("period", period || "Custom");
+      }
 
       if (from) {
         params.append("from", from);
@@ -552,17 +555,16 @@ export default function PickupDropMaster() {
   const [filterRouteId, setFilterRouteId] = useState<string | undefined>();
   const [filterDeviceId, setFilterDeviceId] = useState<string | undefined>();
 
-  // Date Range State (defaults: 1st of month to today)
-  const defaultDateRange = useMemo(() => {
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    return {
-      startDate: startOfMonth,
-      endDate: now,
-      from: formatDateToYYYYMMDD(startOfMonth),
-      to: formatDateToYYYYMMDD(now),
-    };
-  }, []);
+  // Date Range State (no default range: only applied once the user selects one)
+  const defaultDateRange = useMemo(
+    () => ({
+      startDate: null as Date | null,
+      endDate: null as Date | null,
+      from: null as string | null,
+      to: null as string | null,
+    }),
+    []
+  );
 
   const [dateRange, setDateRange] = useState<{
     startDate: Date | null;
@@ -1599,8 +1601,8 @@ export default function PickupDropMaster() {
           <div className="w-[210px]">
             <DateRangeFilter
               onDateRangeChange={handleDateFilter}
-              defaultStartDate={defaultDateRange.startDate}
-              defaultEndDate={defaultDateRange.endDate}
+              defaultStartDate={dateRange.startDate}
+              defaultEndDate={dateRange.endDate}
               title="Search by Date"
             />
           </div>
