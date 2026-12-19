@@ -190,24 +190,23 @@ const VehicleBusMarker = React.memo(
         return "overspeeding";
       }
 
-      // Extract vehicle attributes
-      const { ignition, motion } = vehicle.attributes || {};
+      // Backend category is the source of truth (same as the table/status cards)
+      if (rawCat.includes("run")) return "running";
+      if (rawCat.includes("stop")) return "stopped";
+      if (rawCat.includes("idle")) return "idle";
+
+      // Fallback: derive from ignition only when category is unknown
+      const { ignition } = vehicle.attributes || {};
       const speed = vehicle.speed;
       if (ignition === true) {
-        if (speed > 5 && speed < speedLimit) {
-          return "running";
-        } else {
-          return "idle";
-        }
+        return speed > 5 && speed < speedLimit ? "running" : "idle";
       } else if (ignition === false) {
         return "stopped";
       }
 
-      if (rawCat.includes("run") || rawStatus.includes("run")) return "running";
-      if (rawCat.includes("stop") || rawStatus.includes("stop")) return "stopped";
-      if (rawCat.includes("idle") || rawStatus.includes("idle")) return "idle";
-      if (rawCat.includes("inact") || rawStatus.includes("inact")) return "inactive";
-      if (rawCat.includes("new") || rawStatus.includes("new")) return "new";
+      if (rawStatus.includes("run")) return "running";
+      if (rawStatus.includes("stop")) return "stopped";
+      if (rawStatus.includes("idle")) return "idle";
 
       return "new";
     }, [
