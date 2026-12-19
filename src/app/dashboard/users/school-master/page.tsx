@@ -33,11 +33,11 @@ import { Alert } from "@/components/Alert";
 import ResponseLoader from "@/components/ResponseLoader";
 // import { CustomFilter } from "@/components/ui/CustomFilter";
 import { ColumnVisibilitySelector } from "@/components/column-visibility-selector";
-import { Eye, EyeOff } from "lucide-react";
 import authAxios from "@/lib/authAxios";
 import { toast } from "sonner";
 import { ModuleAccessModal } from "@/components/access/ModuleAccessModal";
 import { ShareCredentialsButton } from "@/components/access/ShareCredentialsButton";
+import { PasswordCell } from "@/components/access/PasswordCell";
 import Cookies from "js-cookie";
 
 declare module "@tanstack/react-table" {
@@ -121,38 +121,17 @@ export default function SchoolMaster() {
       enableHiding: true,
     },
     {
+      id: "password",
       header: "Password",
-      accessorKey: "password",
-      cell: ({ row }) => {
-        const [show, setShow] = React.useState(false);
-        const password = row.original.password;
-
-        return (
+      accessorFn: (row: School) => ({
+        type: "custom",
+        render: () => (
           <div className="flex items-center justify-center gap-1">
-            <div className="flex items-center justify-center gap-2">
-              <span className="font-mono">
-                {show ? password : "•".repeat(password?.length || 8)}
-              </span>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShow((prev) => !prev);
-                }}
-                className="p-1 hover:bg-gray-200 rounded cursor-pointer"
-              >
-                {show ? (
-                  <EyeOff className="h-4 w-4 text-gray-700" />
-                ) : (
-                  <Eye className="h-4 w-4 text-gray-700" />
-                )}
-              </button>
-            </div>
-            <ShareCredentialsButton row={row.original} />
+            <PasswordCell password={row.password} />
+            <ShareCredentialsButton row={row} />
           </div>
-        );
-      },
+        ),
+      }),
       meta: { flex: 1, minWidth: 150, maxWidth: 300 },
     },
     {

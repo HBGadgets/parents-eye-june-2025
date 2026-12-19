@@ -47,6 +47,7 @@ import { BranchNotificationCell } from "@/components/branch-master/BranchNotific
 import authAxios from "@/lib/authAxios";
 import { ModuleAccessModal } from "@/components/access/ModuleAccessModal";
 import { ShareCredentialsButton } from "@/components/access/ShareCredentialsButton";
+import { PasswordCell } from "@/components/access/PasswordCell";
 
 type branchAccess = {
   _id: string;
@@ -993,7 +994,7 @@ export default function BranchMaster() {
           type: "custom",
           render: () => (
             <div className="flex items-center justify-center gap-1">
-              <span>{row.password ?? ""}</span>
+              <PasswordCell password={row.password} />
               <ShareCredentialsButton
                 row={{ username: row.username, password: row.password }}
               />
