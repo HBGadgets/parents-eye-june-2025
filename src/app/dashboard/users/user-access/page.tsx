@@ -44,6 +44,7 @@ import authAxios from "@/lib/authAxios";
 import Cookies from "js-cookie";
 import { toast } from "sonner";
 import { ModuleAccessModal } from "@/components/access/ModuleAccessModal";
+import { ShareCredentialsButton } from "@/components/access/ShareCredentialsButton";
 
 interface BranchGroupAccess {
   _id: string;
@@ -781,25 +782,34 @@ export default function UserAccessPage() {
               const password = row.password || "N/A";
 
               return (
-                <div className="flex items-center justify-center gap-2">
-                  <span className="font-mono">
-                    {show ? password : "•".repeat(password?.length || 8)}
-                  </span>
+                <div className="flex items-center justify-center gap-1">
+                  <div className="flex items-center justify-center gap-2">
+                    <span className="font-mono">
+                      {show ? password : "•".repeat(password?.length || 8)}
+                    </span>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShow((prev) => !prev);
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShow((prev) => !prev);
+                      }}
+                      className="p-1 hover:bg-gray-200 rounded cursor-pointer"
+                    >
+                      {show ? (
+                        <EyeOff className="h-4 w-4 text-gray-700" />
+                      ) : (
+                        <Eye className="h-4 w-4 text-gray-700" />
+                      )}
+                    </button>
+                  </div>
+                  <ShareCredentialsButton
+                    row={{
+                      username: row.username,
+                      password: row.password,
+                      schoolName: row.schoolId?.schoolName,
                     }}
-                    className="p-1 hover:bg-gray-200 rounded cursor-pointer"
-                  >
-                    {show ? (
-                      <EyeOff className="h-4 w-4 text-gray-700" />
-                    ) : (
-                      <Eye className="h-4 w-4 text-gray-700" />
-                    )}
-                  </button>
+                  />
                 </div>
               );
             };

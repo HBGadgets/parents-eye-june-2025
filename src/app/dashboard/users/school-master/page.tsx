@@ -37,6 +37,7 @@ import { Eye, EyeOff } from "lucide-react";
 import authAxios from "@/lib/authAxios";
 import { toast } from "sonner";
 import { ModuleAccessModal } from "@/components/access/ModuleAccessModal";
+import { ShareCredentialsButton } from "@/components/access/ShareCredentialsButton";
 import Cookies from "js-cookie";
 
 declare module "@tanstack/react-table" {
@@ -127,25 +128,28 @@ export default function SchoolMaster() {
         const password = row.original.password;
 
         return (
-          <div className="flex items-center justify-center gap-2">
-            <span className="font-mono">
-              {show ? password : "•".repeat(password?.length || 8)}
-            </span>
+          <div className="flex items-center justify-center gap-1">
+            <div className="flex items-center justify-center gap-2">
+              <span className="font-mono">
+                {show ? password : "•".repeat(password?.length || 8)}
+              </span>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setShow((prev) => !prev);
-              }}
-              className="p-1 hover:bg-gray-200 rounded cursor-pointer"
-            >
-              {show ? (
-                <EyeOff className="h-4 w-4 text-gray-700" />
-              ) : (
-                <Eye className="h-4 w-4 text-gray-700" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShow((prev) => !prev);
+                }}
+                className="p-1 hover:bg-gray-200 rounded cursor-pointer"
+              >
+                {show ? (
+                  <EyeOff className="h-4 w-4 text-gray-700" />
+                ) : (
+                  <Eye className="h-4 w-4 text-gray-700" />
+                )}
+              </button>
+            </div>
+            <ShareCredentialsButton row={row.original} />
           </div>
         );
       },

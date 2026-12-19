@@ -46,6 +46,7 @@ import { toast } from "sonner";
 import { BranchNotificationCell } from "@/components/branch-master/BranchNotificationCell";
 import authAxios from "@/lib/authAxios";
 import { ModuleAccessModal } from "@/components/access/ModuleAccessModal";
+import { ShareCredentialsButton } from "@/components/access/ShareCredentialsButton";
 
 type branchAccess = {
   _id: string;
@@ -989,8 +990,15 @@ export default function BranchMaster() {
       {
         header: "Password",
         accessorFn: (row) => ({
-          type: "text",
-          value: row.password ?? "",
+          type: "custom",
+          render: () => (
+            <div className="flex items-center justify-center gap-1">
+              <span>{row.password ?? ""}</span>
+              <ShareCredentialsButton
+                row={{ username: row.username, password: row.password }}
+              />
+            </div>
+          ),
         }),
         meta: { flex: 1, minWidth: 150, maxWidth: 300 },
         enableHiding: true,
